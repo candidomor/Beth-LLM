@@ -1,14 +1,102 @@
 # ==============================================================================
-# Dados Clínicos e Arquivos Brutos (Restrição PhysioNet / MIMIC-IV-Note)
-# Os autores e o PhysioNet exigem que os dados brutos e derivados não sejam distribuídos publicamente.
+# GOVERNANÇA DE DADOS PHYSIONET E MIMIC-IV-NOTE (CONFORMIDADE RIGOROSA COM DUA)
+# Termo de Uso PhysioNet: É estritamente proibida a distribuição pública ou
+# versionamento em repositórios abertos de dados clínicos brutos ou derivados.
 # ==============================================================================
+
+# Arquivos de dados clínicos brutos e compactados
 *.csv.gz
 *.gz
+*.tar
+*.zip
+*.parquet
+*.feather
+*.h5
+
+# Bancos de dados relacionais e locais (contendo registros clínicos do MIMIC)
 *.db
 *.sqlite
 *.sqlite3
+
+# Diretório de dados clínicos (MIMIC-IV-Note)
 data/*.csv.gz
+data/*.csv
+data/*.tsv
+data/*.parquet
 data/*.db
+data/*.sqlite
+data/*.sqlite3
+data/*.jsonl
+data/discharge_token_stats.csv
+data/discharge_token_summary.json
+data/explorer.db
+
+# Saídas de pipeline e logs de execução contendo evidências textuais de pacientes
+pipeline_output/**/*.json
+pipeline_output/**/*.jsonl
+pipeline_output/**/*.parquet
+pipeline_output/**/*.csv
+pipeline_output/**/*.xlsx
+pipeline_output/backup_*/
+pipeline_output/real_evaluations/
+pipeline_output/raw_runs/
+pipeline_output/test_blind_export/
+pipeline_output/test_human_validation/
+pipeline_output/test_checkpoints/
+pipeline_output/gpu_experiments/
+pipeline_output/colab_smoke_test/
+no_quantization_test_colab/
+web_annotator_cloudrun/data/
+web_annotator_cloudrun/local_storage/
+logs/*.jsonl
+logs/*.log
+
+# Preservar o diretório pipeline_output e tabelas LaTeX agregadas (sem texto de pacientes)
+!pipeline_output/.gitkeep
+!pipeline_output/tabelas_artigo_sbc.tex
+!pipeline_output/*.tex
+
+# ==============================================================================
+# ENTREGAS NÃO PREVISTAS — SERVIDOR LOCAL UNIFICADO (APRESENTAÇÃO EM AULA)
+# Contém: Portal Unificado, Painel de Qualidade (Médico e Gestor),
+#         Explorador MIMIC-IV, Biblioteca Científica e apps Streamlit legados.
+# Para reincluir estes artefatos no Git caso o professor solicite, basta
+# comentar as duas linhas abaixo (os caches .sqlite/.json de pacientes continuam
+# bloqueados pelas regras de governança acima e pelas regras de cache abaixo).
+# ==============================================================================
+servidor_local/
+iniciar_portal_beth_llm.bat
+web_annotator_cloudrun/
+
+# Caches e pareceres locais do Painel de Qualidade (proteção extra caso servidor_local/ seja reincluído)
+servidor_local/painel_qualidade/cache_summary.json
+servidor_local/painel_qualidade/cache_summary.json.tmp
+servidor_local/painel_qualidade/cache_notes.sqlite*
+servidor_local/painel_qualidade/reviews_local.json
+servidor_local/painel_qualidade/reviews_local.json.tmp
+
+# ==============================================================================
+# BASES EXTERNAS VOLUMOSAS, APOIO INTERNO, RASCUNHOS, BACKUPS E TEMPORÁRIOS
+# ==============================================================================
+medical_abbreviations/*
+!medical_abbreviations/README.md
+apresentacao/perguntas_e_respostas.md
+apresentacao/apoio apresentação dos slides/
+docs/auditoria_base.md
+docs/auditoria_referencias.md
+artigo/arquivos_auxiliares/
+summary_versions/
+scratch/
+temp/
+
+# Modelos locais, checkpoints e pesos
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.gguf
+models/
+checkpoints/
 
 # Python
 __pycache__/
@@ -43,7 +131,7 @@ ENV/
 env.bak/
 venv.bak/
 
-# Streamlit (manter config.toml, ignorar credenciais/segredos)
+# Streamlit (ignorar credenciais/segredos)
 .streamlit/secrets.toml
 
 # LaTeX - Arquivos temporários de compilação
@@ -55,6 +143,9 @@ venv.bak/
 *.out
 *.toc
 *.synctex.gz
+*.fdb_latexmk
+*.fls
+*_build.pdf
 
 # IDEs e Sistema Operacional
 .vscode/

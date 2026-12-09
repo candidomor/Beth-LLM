@@ -1,0 +1,49 @@
+\begin{table}[htbp]
+\centering
+\caption{Estatísticas Descritivas e Intervalos de Confiança (95\%) das Dimensões Clínicas dos Sumários de Alta}
+\label{tab:estatisticas_descritivas}
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lrrrrrrr}
+\toprule
+\textbf{Dimensão / Métrica} & \textbf{Média} & \textbf{IC 95\%} & \textbf{D.P.} & \textbf{Mediana} & \textbf{Q1} & \textbf{Q3} & \textbf{P90} \\
+\midrule
+\textbf{Score CQ-DS Global} & 93.6 & [85.2, 97.8] & 5.9 & 94.5 & 90.5 & 97.8 & 99.1 \\
+D1: Completude Estrutural & 98.0 & [96.7, 100.0] & 2.7 & 100.0 & 95.0 & 100.0 & 100.0 \\
+D2: Consistência \& Coerência Clínica & 100.0 & [100.0, 100.0] & 0.0 & 100.0 & 100.0 & 100.0 & 100.0 \\
+D3: Segurança Medicamentosa & 85.0 & [50.0, 100.0] & 22.4 & 100.0 & 75.0 & 100.0 & 100.0 \\
+D4: Orientações \& Sinais de Alarme & 85.0 & [85.0, 85.0] & 10.6 & 85.0 & 85.0 & 85.0 & 94.0 \\
+D5: Abreviações \& Qualidade Textual & 100.0 & [100.0, 100.0] & 0.0 & 100.0 & 100.0 & 100.0 & 100.0 \\
+\bottomrule
+\end{tabular}
+}
+\begin{flushleft}
+\scriptsize \textit{Nota: IC 95\% = Intervalo de Confiança calculado via bootstrap percentil (1.000 replicações); D.P. = Desvio Padrão Amostral; Q1 e Q3 = Primeiro e Terceiro Quartis; P90 = Percentil 90. Amostra estratificada do MIMIC-IV-Note 2.2.}
+\end{flushleft}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Distribuição dos Sumários de Alta por Níveis de Qualidade Documental (Taxonomia CQ-DS)}
+\label{tab:distribuicao_niveis}
+\resizebox{\linewidth}{!}{
+\begin{tabular}{llrr}
+\toprule
+\textbf{Nível} & \textbf{Qualidade Documental} & \textbf{N} & \textbf{\%} \\
+\midrule
+Nível I & Qualidade Documental Alta & 5 & 100.0\% \\
+Nível II & Qualidade Documental Adequada & 0 & 0.0\% \\
+Nível III & Qualidade Documental Intermediária (Requer Revisão) & 0 & 0.0\% \\
+Nível IV & Qualidade Documental Insuficiente (Deficiências Estruturais/Críticas) & 0 & 0.0\% \\
+\midrule
+\textbf{Total} & -- & 5 & 100.0\% \\
+\bottomrule
+\end{tabular}
+}
+\begin{flushleft}
+\scriptsize \textit{Nota: O índice CQ-DS avalia exclusivamente a qualidade documental do texto e não substitui julgamento clínico profissional.}
+\end{flushleft}
+\end{table}
+
+% Tabela de concordância aguardando finalização dos médicos.
+
+% Tabela de ablação aguardando benchmark completo.

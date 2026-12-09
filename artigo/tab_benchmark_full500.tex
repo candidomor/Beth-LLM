@@ -1,0 +1,26 @@
+\begin{table}[t!]
+\centering
+\caption{Desempenho dos Modelos Open-Weights (NF4) e Comitês na Coorte Congelada ($N = 500$)}
+\label{tab:benchmark_full500}
+\setlength{\aboverulesep}{1.8pt}
+\setlength{\belowrulesep}{1.8pt}
+\renewcommand{\arraystretch}{0.88}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+\textbf{Modelo / Comitê} & \textbf{$n_{\text{vál.}}$} & \textbf{JSON} & \textbf{Ancor.\ (M/m)} & \textbf{Inv.} & \textbf{$S_{\text{doc}}$ IPW [IC 95\%]} & \textbf{Mediana [IQR]} & \textbf{Trava} & \textbf{Lat.\ / VRAM} \\
+\midrule
+Qwen-2.5-7B-Instruct & 494/500 & 98,8\% & 83,9\% / 83,5\% & 29 & 87,94 [86,84; 89,03] & 94,95 [22,75] & 16,6\% & 45,6\,s / 6,50\,GB \\
+Mistral-7B-Instruct-v0.3 & 491/500 & 98,2\% & 44,4\% / 35,1\% & 28 & 88,36 [87,25; 89,39] & 92,70 [16,60] & 14,3\% & 39,3\,s / 5,59\,GB \\
+Llama3-OpenBioLLM-8B & 492/500 & 98,4\% & 11,7\% / 10,2\% & 25 & 95,36 [94,82; 95,78] & 97,50 [4,27] & 41,7\% & 44,6\,s / 6,93\,GB \\
+Meta-Llama-3.1-8B-Instruct$^*$ & 459/500 & 91,8\% & 46,8\% / 46,9\% & 83 & 88,54 [87,48; 89,49] & 91,80 [14,10] & 14,4\% & 49,0\,s / 6,93\,GB \\
+BioMistral-7B (\texttt{Dual-Pass}) & 0/500 & 0,0\% & --- & 0 & --- (pen.\ 0,00) & --- & --- & 6,7\,s / 4,34\,GB \\
+\midrule
+Comitê Elegível (3 modelos)$^\dagger$ & 500/500 & 100,0\% & --- & --- & 92,11 [91,27; 92,86] & 96,20 [13,10] & 14,6\% & --- \\
+Subcomitê (Qwen + Mistral)$^\ddagger$ & 500/500 & 100,0\% & --- & --- & 88,14 [87,13; 89,06] & 90,30 [17,20] & 13,6\% & --- \\
+\bottomrule
+\end{tabular}%
+}
+\par\vspace{2pt}\raggedright\scriptsize
+\textit{Nota:} \textbf{Ancor.\ (M/m)}: ancoragem literal macro/micro; \textbf{Inv.}: inversões de polaridade; \textbf{IC 95\%}: BCa ($5.000$ réplicas); \textbf{Trava}: trava crítica. Na interseção comum ($n = 439$), as médias IPW foram $87{,}69$ (Qwen), $88{,}23$ (Mistral), $88{,}59$ (LLaMA) e $95{,}25$ (OpenBioLLM). $^*$Excluído por falha JSON $> 5\%$ ($8{,}20\%$; média penalizada $81{,}33$ vs.\ $86{,}93$ no Qwen e $86{,}81$ no Mistral). $^\dagger$Mediana dos três elegíveis (quórum $\ge 2$). $^\ddagger$Subcomitê restrito aos dois modelos gerais elegíveis (exclui \texttt{OpenBioLLM-8B} por $205/492$ \texttt{UNKNOWN} e $97{,}2\% \ge 85$).
+\end{table}

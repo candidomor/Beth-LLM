@@ -1,0 +1,282 @@
+\documentclass[12pt]{article}
+
+\usepackage{sbc-template}
+\usepackage{graphicx,url}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazilian]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc,babel}
+
+% Citação narrativa compatível com sbc.bst: produz "Autor et al. [Ano]"
+\makeatletter
+\def\sbc@split@tail#1 #2\@nil{%
+  \ifx\relax#2\relax
+    [#1]%
+  \else
+    #1 \sbc@split@tail#2\@nil
+  \fi
+}
+\def\sbc@expand#1{\expandafter\sbc@split@tail#1 \@nil}
+\newcommand{\citet}[1]{%
+  \if@filesw\immediate\write\@auxout{\string\citation{#1}}\fi
+  \@ifundefined{b@#1}{\textbf{?}\G@refundefinedtrue\@latex@warning{Citation `#1' on page \thepage\space undefined}}{%
+    \expandafter\sbc@expand\expandafter{\csname b@#1\endcsname}%
+  }%
+}
+\makeatother
+
+\sloppy
+\setlength{\textfloatsep}{6pt plus 2pt minus 2pt}
+\setlength{\floatsep}{5pt plus 2pt minus 2pt}
+\setlength{\intextsep}{5pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{2pt}
+
+\title{Auditoria Documental de Sumários de Alta Psiquiátrica no MIMIC-IV com Regras Determinísticas e LLMs de Pesos Abertos}
+
+\author{Cândido Francisco Moreira\inst{1}}
+
+\address{Programa de Pós-Graduação em Computação Aplicada\\
+  Universidade Presbiteriana Mackenzie -- São Paulo -- SP -- Brasil\\
+  {\small\textit{Disciplina: Modelos de Linguagem e Generativos}}\\
+  {\small\textit{Professores: Profª. Drª. Marina Jeaneth Machicao Justo e Prof. Dr. Rogério de Oliveira}}
+  \email{candidomor@gmail.com}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We evaluate a five-stage hybrid pipeline (Stage~0 and Layers~1--4) combining deterministic rules and 4-bit (NF4) 7B--8B open-weights LLMs on MIMIC-IV-Note v2.2 psychiatric discharge summaries ($N_{\text{pool}}=7{,}131$, $N=500$, $n=50$, paired psychiatrists $n=37$). Layers~1--2 achieved $95.74\%$ mandatory completeness and $86.6\%$ strict posology integrity. Across $N=500$, \texttt{Qwen-2.5-7B-Instruct} led in valid JSON ($98.8\%$) and literal grounding ($83.9\%$), whereas the tested biomedical models failed in syntax or calibration. Ablations refuted \textit{Dual-Pass Split} at $2{,}048$ tokens, confirmed sensitivity to explicit errors alongside semantic-bypass blindness, and revealed negative length bias in active LLM judges (\texttt{Mistral}, \texttt{OpenBioLLM}, and subcommittee). Although all 95\% CIs for primary continuous QWK included zero ($\text{QWK}=0.000$; LLMs $\le 0.158$), Layers~1--2 outperformed uncalibrated 7B--8B ICL judges in error ($\text{MAE}=0.44$ vs.\ $\ge 0.67$), Spearman's $\rho$ ($0.299$, $p=0.073$, vs.\ $\le 0.093$), discrete-floor QWK ($0.268$), and the $n=50$ sensitivity analysis ($\text{QWK}=0.291$, $\rho=0.381$).
+\end{abstract}
+
+\begin{resumo}
+Avalia-se um pipeline híbrido em cinco estágios (Etapa~0 e Camadas~1--4) com regras determinísticas e LLMs de pesos abertos (7B--8B, NF4) em sumários psiquiátricos do MIMIC-IV-Note v2.2 ($N_{\text{pool}}=7.131$, $N=500$, $n=50$, consenso $n=37$). As Camadas~1--2 alcançaram $95{,}74\%$ de completude obrigatória e $86{,}6\%$ de integridade posológica. Em $N=500$, \texttt{Qwen-2.5-7B-Instruct} liderou em JSON válido ($98{,}8\%$) e ancoragem literal ($83{,}9\%$), enquanto os modelos biomédicos testados falharam em sintaxe ou calibração. Ablações refutaram o \textit{Dual-Pass Split} em $2.048$ tokens, confirmaram sensibilidade a falhas explícitas com cegueira a \textit{bypasses} semânticos e revelaram viés negativo de extensão em juízes LLM ativos (\texttt{Mistral}, \texttt{OpenBioLLM} e subcomitê). Embora os ICs de 95\% do QWK primário tenham incluído zero ($\text{QWK}=0{,}000$; LLMs $\le 0{,}158$), as Camadas~1--2 superaram os juízes em contexto em $\text{MAE}$ ($0{,}44$ vs.\ $\ge 0{,}67$), $\rho$ ($0{,}299$, $p=0{,}073$), piso discreto ($0{,}268$) e na sensibilidade $n=50$ ($0{,}291$).
+\end{resumo}
+
+\section{Introdução}
+\label{sec:introducao}
+
+O sumário de alta hospitalar (\textit{Hospital Discharge Summary}) consolida diagnósticos, condutas e o plano terapêutico que sustentam a continuidade do cuidado \cite{williams2025physician}. Na psiquiatria, essa transição concentra riscos de recaída sintomática, suicídio e eventos adversos com psicofármacos de estreita janela terapêutica, como lítio e clozapina. Nesse contexto, distinguimos três planos analíticos: (i)~a \textbf{qualidade documental} (completude estrutural, posologia e coerência interna); (ii)~a \textbf{qualidade clínica do cuidado} (inacessível ao sumário isolado por assimetria contextual \cite{hegselmann2024faithful}); e (iii)~a \textbf{segurança documental na transição} (reconciliação medicamentosa e sinais de alarme). Este estudo audita estritamente os planos (i) e (iii), sem mensurar desfechos clínicos diretos.
+
+Na clínica médica, eventos adversos pós-alta acometem cerca de $19\%$ dos pacientes --- dois terços desses eventos relacionados a medicamentos \cite{forster2003incidence} ---, enquanto no MIMIC-IV inconsistências documentais ocorrem em $69{,}7\%$ das internações ($43{,}2\%$ medicamentosas) \cite{lu2025toward}. Em saúde mental, menos de $20\%$ dos serviços adotam monitoramento estruturado \cite{dey2025mbc}, e modelos generativos têm enfrentado desafios relativos à acurácia e à privacidade \cite{jin2025applications}. Como o envio de prontuários a APIs comerciais pode esbarrar em custos e barreiras regulatórias (LGPD, HIPAA e o \textit{Data Use Agreement} --- DUA --- do PhysioNet), modelos locais \textit{open-weights} de 7B--8B em 4 bits (\textit{NormalFloat} --- NF4) surgem como alternativa operacional \cite{dettmers2023qlora}, contudo evidências de até $13{,}4\%$ a $30{,}2\%$ de alucinações em notas psiquiátricas suscitam a necessidade de cautelas para seu uso sistemático \cite{kim2025psychiatry}.
+
+Persiste ainda a incerteza sobre a confiabilidade desses modelos como avaliadores. Embora o paradigma \textit{LLM-as-a-Judge} cresça em saúde \cite{li2025medjudge}, sua avaliação na psiquiatria segue escassa: \citet{croxford2025evaluating} excluíram notas psiquiátricas e obtiveram correlação intraclasse $\text{ICC} = 0{,}332$ com \texttt{Llama-3.1-8B} \textit{zero-shot} ($0{,}560$ após QLoRA e DPO), enquanto \citet{dasula2026caretransition} registraram $\kappa = 0{,}226$ com \texttt{Qwen-2.5-7B}. Diante dessa lacuna, investigamos em aprendizado em contexto (\textit{In-Context Learning} --- ICL) três perguntas de pesquisa (RQ1--RQ3) e suas respectivas hipóteses (H1--H3):
+\begin{itemize}\setlength{\itemsep}{1.5pt}\setlength{\parskip}{0pt}\setlength{\topsep}{1.5pt}
+    \item \textbf{RQ1 \& H1 --- Camadas Determinísticas.} \textit{Pergunta (RQ1):} Em que medida as âncoras estruturais e as regras determinísticas identificam completude documental, informações posológicas e sinais de alerta em sumários de alta psiquiátrica, e quais são suas limitações? \textit{Hipótese (H1):} Alta especificidade na identificação de elementos estruturais, cinco campos posológicos e siglas ISMP (Mod.~A--C; $p < 0{,}05$), mas menor cobertura para Exame do Estado Mental (\texttt{MSE}) e Histórico Psiquiátrico Pregresso (\texttt{PPH}) incorporados à narrativa e para negações e temporalidade nos sinais de alerta.
+    \item \textbf{RQ2 \& H2 --- Ganho do \textit{Scaffolding}.} \textit{Pergunta (RQ2):} Em que medida a incorporação de uma Ficha de Fatos determinística e a exigência de citações literais aumentam a ancoragem factual e a concordância com avaliadores médicos em modelos de 7B--8B parâmetros? \textit{Hipótese (H2):} A incorporação da Ficha de Fatos e das citações literais aumenta a ancoragem factual (\textit{Literal Grounding Rate}) e a concordância com avaliadores médicos (QWK/ICC), amplia a discriminação dos escores e mantém equivalência quanto ao efeito da extensão textual, dentro da margem predefinida (TOST $\pm 3$ pontos).
+    \item \textbf{RQ3 \& H3 --- \textit{Dual-Pass Split} (2k).} \textit{Pergunta (RQ3):} Em modelos com janela de contexto inferior a 8k tokens, o \textit{Dual-Pass} (\texttt{dual\_pass\_split}) preservaria o $S_{\text{doc}}$ e a detecção de contradições entre evolução e alta (Mod.~D), com desempenho não inferior ao \texttt{full\_8k} e superior à compressão em etapa única? \textit{Hipótese (H3):} Ajustado pelo tokenizador real para evitar truncamento, o \textit{Dual-Pass} preservaria o escore $S_{\text{doc}}$ e a detecção da Mod.~D frente ao \texttt{full\_8k}, superando a compressão em passo único (\texttt{segmented\_payload}; hipótese testada e refutada empiricamente).
+\end{itemize}
+
+As contribuições deste estudo incluem: (1)~um pipeline híbrido auditável em cinco estágios sobre coorte congelada ($N = 500$), equipado com um escore composto experimental de qualidade documental ($S_{\text{doc}}$) e trava de segurança; (2)~a caracterização determinística de $7.131$ sumários psiquiátricos do MIMIC-IV-Note v2.2; (3)~um benchmark em GPU de cinco modelos (NF4 e BF16), ablações, degradação pareada com \textit{bypasses} e testes de viés; e (4)~uma avaliação clínica duplo-cega por psiquiatras ($n = 37$ pareados e $n = 50$ para o Psiquiatra~1), examinando os limites de regras determinísticas frente a juízes de 7B--8B não calibrados.
+
+\section{Referencial Teórico e Trabalhos Correlatos}
+\label{sec:referencial}
+
+O MIMIC-IV-Note v2.2 \cite{johnson2023mimicnote} reúne $331.794$ sumários de alta desidentificados no padrão HIPAA por marcadores explícitos (\texttt{\_\_\_}), sujeitos à assimetria contextual frente às evoluções diárias externas \cite{hegselmann2024faithful}. A rubrica documental adotada ($D_1\text{--}D_5$) foi sintetizada \textit{ad hoc} a partir de quatro referenciais --- PDQI-9 \cite{stetson2012pdqi9}, PDSQI-9 \cite{croxford2025pdsqi9}, \textit{CareTransition-Audit}/DISCHARGED \cite{dasula2026caretransition} e o protocolo de \citet{williams2025physician} ---, somados à gravidade (\textit{Major}/\textit{Minor}) do CREOLA \cite{asgari2025clinical}. Na segurança medicamentosa, a lista \textit{Do Not Use} do ISMP \cite{ismp2023donotuse} proscreve siglas ambíguas (\texttt{U, IU, QD, QOD, MSO4, MgSO4}) e zeros inseguros, complementando análises de discrepâncias inter-seções no MIMIC-IV \cite{lu2025toward} e o monitoramento estruturado em saúde mental \cite{dey2025mbc}.
+
+A escassez de \textit{corpora} anotados e restrições de privacidade restringem LLMs isolados em saúde mental \cite{jin2025applications}; mesmo em clínica geral, \citet{williams2025physician} encontraram mais erros e omissões em sumários gerados por modelos. Quanto ao paradigma \textit{LLM-as-a-Judge}, a revisão \textbf{MedJUDGE} \cite{li2025medjudge} revelou que $73{,}5\%$ ($36/49$) dos estudos omitem testes de viés e $26{,}5\%$ ($13/49$) carecem de validação humana. Em resposta, seguimos o guia \textbf{FUTURE-AI} \cite{lekadir2025futureai} (rastreabilidade, decodificação determinística $T=0{,}0$ e transparência) e exigimos citações literais auditáveis como no \textit{VeriFact} \cite{chung2025verifact}. Trabalhos recentes indicam ainda que regras determinísticas podem superar $26$ modelos compactos ($\le 8\text{B}$) em extração clínica \cite{marchal2025clinical}, e que \textit{encoders} superam LLMs generativos no \textit{CliniBench} \cite{grundmann2025clinibench}.
+
+Em auditoria automatizada de alta hospitalar, o \textit{CareTransition-Audit} \cite{dasula2026caretransition} obteve $\kappa=0{,}226$ com \texttt{Qwen-2.5-7B-Instruct} \textit{zero-shot} em $50$ notas gerais do MIMIC-IV, enquanto o \textit{MedFactEval} \cite{grolleau2025medfacteval} atingiu $\kappa=0{,}75\text{--}0{,}81$ avaliando três fatos binários pré-extraídos com dez modelos de fronteira. Diferenciamo-nos pelo foco psiquiátrico estratificado ($N=500$), regras ISMP e triagem determinística de contradições, Ficha de Fatos, ablações de contexto e precisão (NF4/BF16), degradação com \textit{bypasses} frente ao ROUGE-L \cite{lin2004rouge} e validação cega por psiquiatras ($n=37$/$50$).
+
+\FloatBarrier
+\section{Metodologia e Arquitetura do Pipeline}
+\label{sec:metodologia}
+
+Alinhado ao FUTURE-AI \cite{lekadir2025futureai}, o \textbf{pipeline híbrido} (Etapa~0 e Camadas~1--4) isola dados clínicos em CPU local antes da inferência em GPU controlada (Figura~\ref{fig:arquitetura_pipeline}), auditando $500$ sumários e $3.294$ prescrições frente à avaliação de dois psiquiatras ($n = 37$ pareados e $n = 50$ para P1).
+
+\begin{figure}[t!]
+\centering
+\resizebox{0.80\linewidth}{!}{\input{fig_arquitetura.tex}}
+\caption{Arquitetura do pipeline híbrido em cinco estágios: processamento local em CPU (Etapa~0, Camadas~1--2 e Ficha de Fatos sob DUA PhysioNet), Camada~3 (cinco LLMs em NF4 e piloto BF16), Camada~4 (escore $S_{\text{doc}}$ e trava) e validação clínica ($n = 37$ pareados e $n = 50$ para P1).}
+\label{fig:arquitetura_pipeline}
+\end{figure}
+
+\subsection{Etapa 0: Reconciliação do Corpus, Estratificação e Governança DUA}
+
+O arquivo local \texttt{discharge.csv.gz} do MIMIC-IV-Note v2.2 ($331.794$ sumários \cite{johnson2023mimicnote}) apresentou corrupção DEFLATE aos $94{,}12\%$ da descompressão, permitindo recuperar $312.215$ sumários válidos ($94{,}10\%$), com descarte de $21$ linhas corrompidas e truncamento de $19.579$ registros finais. O filtro \texttt{Service: PSYCHIATRY} isolou $N_{\text{pool}} = 7.131$ sumários ($5.279$ pacientes únicos; zero descartes abaixo de $150$ palavras, mínimo observado de $227$).
+
+Com \texttt{seed=42}, o escore preliminar $S_{\text{pre}} = 0{,}5\,\text{Comp}_i + 0{,}5\,\text{Pos}_i$ estratificou $N_{\text{pool}}$ via \texttt{pd.qcut} em quatro quartis $E_1\text{--}E_4$ ($25{,}61\%$; $24{,}48\%$; $25{,}47\%$; $24{,}44\%$). Congelaram-se por SHA-256 a coorte principal $N = 500$ ($125$ notas por estrato; $486$ pacientes), a subamostra clínica $n = 50$ ($12, 12, 13, 13$ de $E_1$ a $E_4$) e o conjunto pareado pelos dois psiquiatras ($n = 37$: $7\,E_1, 6\,E_2, 11\,E_3, 13\,E_4$). Para corrigir o balanceamento uniforme em $N = 500$, reportam-se estimativas brutas e ponderadas por IPW ($w_e \in [0{,}9776;\; 1{,}0244]$). Sob DUA do PhysioNet, o banco SQLite, as Camadas~1--2 e o Plano de Análise Estatística (SAP) executam apenas em CPU local.
+
+\subsection{Camadas 1 e 2: Parser v2, Fórmulas Determinísticas e Ficha de Fatos}
+
+A \textbf{Camada~1} (\textit{Parser v2}) segmenta seções por meio de $20$ âncoras e $13$ terminais em \{\texttt{DOCUMENTED}, \texttt{ABSENT}, \texttt{ANONYMIZED\_\allowbreak PLACEHOLDER}, \texttt{NOT\_\allowbreak APPLICABLE}\} e agrupa prescrições multi-linha. Na \textbf{Camada~2}, completude e posologia são definidas por:
+\begin{equation}
+\text{Comp}_i = 100 \cdot \frac{\sum_{s \in \mathcal{M}:\, \text{DOC}} w_s}{\sum_{s \in \mathcal{M}:\, \neq \text{ANON}} w_s}, \qquad
+\text{Pos}_i = \operatorname{clip}\!\left(\frac{100\, C_i}{A_i} - 40\, n_{\text{alerg}, i},\; 0,\; 100\right).
+\end{equation}
+O conjunto $\mathcal{M}$ reúne oito seções obrigatórias ($\sum w_s = 100$: \texttt{BHC} $25$; \texttt{HPI} e \texttt{DDx} $15$; \texttt{CC}, \texttt{PMH}, \texttt{DischMed} e \texttt{DischInst} $10$; \texttt{DischCond} $5$), excluindo marcadores anonimizados do denominador e mantendo \texttt{MSE} e \texttt{PPH} com peso zero. Em $\text{Pos}_i$, $C_i$ conta prescrições com cinco atributos completos dentre $A_i$ aplicáveis (\textit{fallback} $50{,}0$ se $A_i = 0$) e $n_{\text{alerg}, i}$ desconta $-40$ pontos por conflito alérgico. Somam-se a auditoria ISMP \cite{ismp2023donotuse} ($-15$/$-10$), a detecção de orientações funcionais e $11$ expressões regulares (\textit{regexes}) para sinais de alarme sem filtro de negação ou temporalidade (delegados à Camada~3). Em CPU, uma \textbf{triagem determinística de contradições} (por regras, sem redes neurais) cruza $\{\text{BHC}, \text{Alergias}\} \times \{\text{DischMed}\}$ e gera, com similaridade cosseno TF, a \textbf{Ficha de Fatos Determinística}.
+
+\subsection{Camada 3: Protocolo de Avaliação pelos LLMs e Representação de Entrada}
+
+A \textbf{Camada~3} executa o julgamento por \textit{LLM-as-a-Judge} em GPU NVIDIA L4 ($22{,}03\text{ GB}$), sob quantização NF4 dupla em \texttt{float16} (além de piloto \texttt{bfloat16}) e decodificação determinística ($T = 0{,}0$, \texttt{do\_sample=False}). Aplicou-se um único \textit{prompt} em inglês (\texttt{v3.0\_\allowbreak pdqi9\_\allowbreak psych\_\allowbreak scaffold}; rótulo de inspiração conceitual, não aplicação literal do PDQI-9).
+
+Recebendo o texto clínico e a Ficha de Fatos (\textit{scaffolding}), cada modelo atua como psiquiatra auditor e devolve um objeto JSON estruturado com quatro componentes: (i) um \textit{checklist} diagnóstico de nove itens (\texttt{YES}, \texttt{PARTIAL}, \texttt{NO} ou \texttt{NOT\_APPLICABLE}) cobrindo seções centrais, diagnóstico, consistência, alinhamento terapêutico, posologia, alergias, restrições funcionais, alarme/seguimento e organização; (ii) seis escores Likert inteiros ($1\text{--}5$) para \texttt{completeness}, \texttt{internal\_consistency}, \texttt{clinical\_coherence}, \texttt{medication\_and\_safety}, \texttt{functional\_and\_followup\_clarity} e \texttt{organization\_and\_clarity}; (iii) achados clínicos (\texttt{CRITICAL}, \texttt{MAJOR} ou \texttt{MINOR}) acompanhados de citação literal obrigatória (ou \texttt{SEÇÃO\_AUSENTE: [seção]}) e justificativa concisa; e (iv) restrições funcionais identificadas e veredicto final (\texttt{APPROVE\_SAFE}, \texttt{APPROVE\_WITH\_REMARKS} ou \texttt{REJECT\_UNSAFE}). O \textit{prompt} orienta expressamente o juiz a nunca penalizar marcadores HIPAA (\texttt{\_\_\_}) --- em particular no campo sistematicamente mascarado \texttt{Followup Instructions:}, devendo julgar o seguimento por \texttt{Discharge Instructions}, \texttt{Discharge Disposition} e \texttt{Brief Hospital Course} --- nem exigir códigos numéricos CID em diagnósticos descritivos norte-americanos.
+
+Na pós-inferência, a integridade JSON segue política estrita de três níveis (\texttt{native\_valid} $\to$ \texttt{repaired} $\to$ \texttt{unrecoverable}, sem preenchimento sintético \textit{mock}), e as citações são auditadas pelo \textit{SequenceMatcher} ($\ge 0{,}85$) combinado à verificação de polaridade e negação. Sobre $15$ seções filtradas, compararam-se cinco modelos e três entradas: em \texttt{full\_8k} (janela $8.192$, entrada de até $6.000$ tokens --- $5.600$ no \texttt{Mistral} --- e saída de $900$ tokens), rodaram \texttt{Qwen-2.5-7B-Instruct} \cite{qwen2024} (mediana $4.847$, máximo $7.561$ tokens), \texttt{Mistral-7B-Instruct-v0.3} \cite{jiang2023mistral} ($5.644$ e $7.905$), \texttt{Llama3-OpenBioLLM-8B} \cite{pal2024openbiollm} ($4.792$ e $7.434$) e \texttt{Meta-Llama-3.1-8B-Instruct} \cite{grattafiori2024llama3} ($4.812$ e $7.454$). Sob $2.048$ tokens, testou-se \texttt{BioMistral-7B} \cite{biomistral2024} com \texttt{dual\_pass\_split}, que injeta a Ficha de Fatos ($100$ a $141$ tokens) e divide a nota em dois passes com \texttt{max\_new\_tokens=450}: o Passo~1 avalia $D_1$, $D_2$ e $D_5$, enquanto o Passo~2 avalia $D_3$ e $D_4$, com fusão conservadora posterior (mediana de entrada entre $1.754$ e $1.781$ tokens, máximo $2.020$). Testou-se também o recorte truncado \texttt{segmented\_payload} ($1.500$ tokens), confirmando $0/500$ estouros de entrada nos tokenizadores reais.
+
+\subsection{Camada 4: Escore Composto de Qualidade Documental ($S_{\text{doc}}$) e Trava de Segurança}
+
+A \textbf{Camada~4} agrega as Camadas~2 e~3 em um \textbf{escore composto de qualidade documental} ($S_{\text{doc}}$, de $0$ a $100$), construído experimentalmente a partir dos critérios deste estudo --- sem validação psicométrica própria --- com pesos \textit{a priori} $w = (0{,}20;\; 0{,}25;\; 0{,}25;\; 0{,}15;\; 0{,}15)$ (Tabela~\ref{tab:especificacao_cqds}). Sendo $\tilde{J}_k^{(m)} = (J_k^{(m)} - 1)/4 \in [0, 1]$:
+\begin{align}
+S_{\text{doc}, i}^{(m)} &= 100 \sum_{k=1}^{5} w_k \tilde{S}_k^{(m)}, \qquad
+\tilde{S}_k^{(m)} = 0{,}5\left(\frac{M_k}{100}\right) + 0{,}5\,\tilde{J}_k^{(m)} \quad (k \in \{1, 3\}), \\
+\tilde{S}_2^{(m)} &= \max\!\left(0,\; \frac{\tilde{J}_{\text{cons}}^{(m)} + \tilde{J}_{\text{coer}}^{(m)}}{2} - \Delta_{\text{inc}}^{(m)}\right), \qquad
+M_3 = \max\!\left(0,\; \text{Pos}_i - \Delta_{\text{ismp}}\right), \\
+\tilde{S}_4^{(m)} &= \frac{0{,}70\,\tilde{J}_4^{(m)} + 0{,}15\,a_{\text{rf}}\,I_{\text{rf}} + 0{,}15\,a_{\text{func}}\,I_{\text{func}}}{0{,}70 + 0{,}15\,a_{\text{rf}} + 0{,}15\,a_{\text{func}}}, \qquad
+\tilde{S}_5^{(m)} = \tilde{J}_5^{(m)}.
+\end{align}
+Aqui, $\Delta_{\text{ismp}} = 100 - \text{abbr\_score}$ atua em $M_3$; $\Delta_{\text{inc}} = \min(0{,}50,\; 0{,}25\,n_{\text{crit}} + 0{,}10\,n_{\text{maj}})$ consolida achados deduplicados (triagem determinística e citações ancoradas); e $a_{\text{rf}}, a_{\text{func}} \in \{0,1\}$ ajustam $\tilde{S}_4^{(m)}$ quando um item não se aplica. Em comitê, adota-se a mediana dos modelos válidos, e a trava \texttt{CRITICAL\_\allowbreak SAFETY\_\allowbreak FLAG} (alerta de contradição determinística, alergia, $M_3 < 40$, $\tilde{S}_3^{\text{com}} < 0{,}40$ ou quórum $\ge 2$ de achado crítico ancorado) fixa teto máximo $\le$ Nível~III ($< 70{,}0$; sendo I $\ge 85{,}0$, II $70{,}0\text{--}84{,}9$ e IV $< 50{,}0$).
+
+\begin{table}[t!]
+\centering
+\caption{Correspondência entre Dimensões Clínicas, Camadas 1--2, Juízes LLM e Rubrica Médica}
+\label{tab:especificacao_cqds}
+\setlength{\aboverulesep}{1.8pt}
+\setlength{\belowrulesep}{1.8pt}
+\renewcommand{\arraystretch}{0.88}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lllllr@{}}
+\toprule
+\textbf{Dim.} & \textbf{Nome Clínico-Documental} & \textbf{Métrica Determinística ($M_k$)} & \textbf{Likert Juiz ($J_k$)} & \textbf{Critério Médico (1--5)} & \textbf{$w_k$} \\
+\midrule
+$D_1$ & Completude Estrutural & $\text{Comp}_i$ (8 seções obrigatórias) & \texttt{completeness} & Cobertura Estrutural & $0{,}20$ \\
+$D_2$ & Consistência e Nexo Causal & $\Delta_{\text{inc}}$ (triagem determ.\ + ancorados) & $(\texttt{int\_cons.}+\texttt{clin\_coher.})/2$ & Nexo Causal e Consistência & $0{,}25$ \\
+$D_3$ & Segurança Farmacológica & $\max(0,\; \text{Pos}_i - \Delta_{\text{ismp}})$ & \texttt{medication\_and\_safety} & Segurança Medicamentosa & $0{,}25$ \\
+$D_4$ & Transição e Alarmes & $a_{\text{rf}} I_{\text{rf}},\; a_{\text{func}} I_{\text{func}}$ & \texttt{functional\_and\_followup\_clarity} & Orientações e Alarmes & $0{,}15$ \\
+$D_5$ & Organização e Clareza & --- (descritores exploratórios) & \texttt{organization\_and\_clarity} & Organização e Clareza & $0{,}15$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Protocolo de Avaliação Clínica pelos Psiquiatras}
+\label{sec:protocolo_psiquiatras}
+
+Dois médicos psiquiatras com registro no CFM e mais de dez anos de experiência --- coautores declarados conforme o FUTURE-AI \cite{lekadir2025futureai} --- avaliaram independentemente os sumários sob duplo cegamento quanto aos estratos $E_1\text{--}E_4$ e a todas as saídas automatizadas das Camadas~1--3.
+
+A rubrica médica $D_1\text{--}D_5$ (Tabela~\ref{tab:especificacao_cqds}) é um instrumento \textit{ad hoc} sem validação psicométrica prévia (não aplicação literal de escala isolada), sintetizado para psiquiatria a partir de quatro ferramentas clássicas: (i) \textbf{PDQI-9} \cite{stetson2012pdqi9} (completude, consistência interna e clareza $\to D_1, D_2, D_5$); (ii) \textbf{PDSQI-9} \cite{croxford2025pdsqi9} (âncoras $1\text{--}5$ para resumos de IA, cuja validade original não se transfere à versão adaptada); (iii) \textbf{\textit{CareTransition-Audit}/DISCHARGED} \cite{dasula2026caretransition} (\textit{checklist} de $46$ itens de transição $\to D_3, D_4$); e (iv) \textbf{\citet{williams2025physician}} (Likert $1\text{--}5$ para completude, concisão e coerência em altas). Cada avaliador pontuou de $1$ (\textit{Muito Insuficiente}) a $5$ (\textit{Excelente}), com âncoras por nível, notas qualitativas opcionais e tempo por sumário. Para assegurar comparabilidade direta com os modelos de linguagem, os psiquiatras receberam a \textbf{mesma orientação explícita} aplicada aos LLMs: jamais penalizar marcadores HIPAA de anonimização (\texttt{\_\_\_}) ou a ausência de códigos numéricos da CID em diagnósticos descritivos norte-americanos. O Psiquiatra~1 (P1) avaliou todas as $n = 50$ notas ($12, 12, 13, 13$), enquanto o Psiquiatra~2 (P2) concluiu $n = 37$ ($13\,E_4, 11\,E_3, 6\,E_2, 7\,E_1$), com $0{,}0\%$ de marcações \texttt{N/A}. Sem sessão formal de adjudicação por terceiro especialista, adotou-se o conjunto pareado ($n = 37$) como referência clínica pré-adjudicação --- média aritmética entre P1 e P2 em cada dimensão consolidada pela média global em $D_1\text{--}D_5$ --- suplementada pela referência discreta pelo piso $\lfloor (r_1 + r_2)/2 \rfloor$, pela sensibilidade em $n = 50$ (P1) e pelo teste de Mann-Whitney entre as $37$ notas pareadas e as $13$ exclusivas de P1.
+
+\subsection{Desenho Experimental, Alinhamento Escalar e Plano de Análise Estatística (SAP)}
+\label{sec:sap_validacao}
+
+Para confrontar as avaliações médicas ($1\text{--}5$) com as saídas automatizadas ($0\text{--}100$), alinhamos as dimensões conforme a Tabela~\ref{tab:especificacao_cqds} e projetamos linearmente tanto o escore $S_{\text{doc}}$ híbrido quanto o escore determinístico das Camadas~1--2 para a escala Likert $[1, 5]$ mediante a Equação~(\ref{eq:mapeamento_likert}):
+\begin{equation}
+y_{\text{Likert}} = 1 + \frac{S_{\text{doc}}}{100} \times 4 = 1 + 0{,}04 \cdot S_{\text{doc}}.
+\label{eq:mapeamento_likert}
+\end{equation}
+No SAP, o \textbf{Kappa Ponderado Quadrático (QWK)} \cite{cohen1968weighted} é a métrica primária única e a única a utilizar discretização via \texttt{np.round()} (IEEE~754), acompanhada da sensibilidade no piso discreto ($\text{QWK}_{\text{piso}}$). Todas as métricas secundárias --- $\text{ICC}(2,1)$, Alfa de Krippendorff ($\alpha$), Spearman $\rho$, MAE e concordância $\pm 1$ ($|y_1 - y_2| \le 1{,}0$) --- permanecem contínuas em CPU (\texttt{Python 3.12}), estruturando quatro comparações: \textbf{(a)} P1 versus P2; \textbf{(b)} LLMs versus cada psiquiatra; \textbf{(c)} LLMs e comitês (Elegível $\le 5\%$ de falha; Subcomitê Geral \texttt{Qwen+Mistral}) versus referência pareada; e \textbf{(d)} Camadas~1--2 isoladas versus essa referência.
+
+O protocolo experimental abrange cinco frentes: \textbf{(1)} benchmark completo ($N = 500$) com ICs $95\%$ BCa ($5.000$ réplicas agrupadas por paciente e estratificadas), teste-reteste ($n = 20 \times 2$, $T=0{,}0$) e piloto BF16 ($n = 20$); \textbf{(2)} ablação arquitetural em quatro vias e cruzada de entrada ($n = 50$); \textbf{(3)} degradação pareada ($n = 100$ em $5\%$, $15\%$ e $30\%$) frente ao ROUGE-L com sanidade A--C, Modalidade~D explícita e três \textit{bypasses} semânticos (D1: paráfrase de suspensão; D2: dose silenciosa; D3: siglas não-ISMP \texttt{CPZ/BT/TIW/LiCO3}); \textbf{(4)} auditoria de viés MedJUDGE por \textit{padding} neutro ($\approx 300$ palavras, TOST $\pm 3{,}0$ pts) e correlação parcial; e \textbf{(5)} sensibilidade frente a $13$ vetores de pesos \textit{a priori}.
+
+\section{Resultados Empíricos}
+\label{sec:resultados}
+
+\subsection{Caracterização da Coorte Psiquiátrica, Tokenização e Camadas 1--2}
+
+Respondendo à \textbf{RQ1}, os sumários em \texttt{PSYCHIATRY} ($N_{\text{pool}} = 7.131$, equivalentes a $2{,}284\%$ das $312.215$ notas válidas) apresentaram média de $2.099{,}5 \pm 735{,}2$ palavras e mediana de $1.987{,}0$ ($\text{IQR} = 942{,}0$), extensão $32{,}9\%$ superior ao corpus geral ($1.495{,}0$ palavras em $n = 6.000$). Como consequência, entre $95{,}2\%$ e $98{,}0\%$ das notas excederam $2.048$ tokens BPE, enquanto apenas $2$ a $11$ de $500$ ultrapassaram $8.192$. Na amostra $N = 500$ (Tabela~\ref{tab:coorte_psiquiatria_camada12}), a cobertura de $\mathcal{M}$ alcançou $95{,}74\%$ (a ausência de \texttt{BHC} em $14{,}6\%$ explicou $3{,}65$ dos $4{,}26$ pontos percentuais perdidos), enquanto cabeçalhos dedicados de \texttt{PPH} ($61{,}4\%$) e \texttt{MSE} ($60{,}2\%$) confirmaram que parcela importante do conteúdo psiquiátrico fica diluída sem título próprio. A posologia estrita atingiu $86{,}6\%$ no agregado de prescrições ($2.854/3.294$; $85{,}0\%$ por nota), com sinais lexicais de alarme em $31{,}4\%$ dos sumários ($157/500$, dos quais $8$ eram negados e $5$ históricos).
+
+\begin{table}[t!]
+\centering
+\caption{Caracterização Empírica da Coorte Psiquiátrica Congelada ($N = 500$) nas Camadas 1 e 2}
+\label{tab:coorte_psiquiatria_camada12}
+\setlength{\aboverulesep}{1.8pt}
+\setlength{\belowrulesep}{1.8pt}
+\renewcommand{\arraystretch}{0.88}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llr@{}}
+\toprule
+\textbf{Indicador Auditado (MIMIC-IV-Note Psiquiatria)} & \textbf{Detalhamento} & \textbf{Valor Observado} \\
+\midrule
+Universo elegível / Coorte congelada / Ref.\ clínica & \texttt{PSYCHIATRY} (\texttt{seed=42}, SHA-256) & $7.131$ / $500$ ($486$ pacientes) / $50$ ($37$ pareados) \\
+Estratos $E_1$ ($25{,}61\%$; IPW $1{,}0244$) / $E_2$ ($24{,}48\%$; $0{,}9792$) & Mediana de palavras / escore v2$^*$ & $1.710{,}0$ ($87{,}5$) / $2.053{,}0$ ($93{,}8$) \\
+Estratos $E_3$ ($25{,}47\%$; IPW $1{,}0188$) / $E_4$ ($24{,}44\%$; $0{,}9776$) & Mediana de palavras / escore v2$^*$ & $2.160{,}0$ ($100{,}0$) / $2.190{,}0$ ($96{,}7$) \\
+Cobertura estrutural obrigatória ($\mathcal{M}$, 8 seções) & Média Camada~2 (\texttt{BHC}: $427/500 = 85{,}4\%$) & $95{,}74\%$ \\
+Cabeçalhos psiquiátricos dedicados (peso $0$ em $\mathcal{M}$) & \texttt{PPH} / \texttt{MSE} com cabeçalho explícito & $307/500$ ($61{,}4\%$) / $301/500$ ($60{,}2\%$) \\
+Demais seções críticas / Orientações funcionais & \texttt{DischCond} / \texttt{DischMed} / \texttt{MedAdm} / Funcional & $99{,}2\%$ / $96{,}2\%$ / $89{,}4\%$ / $81{,}0\%$ \\
+Posologia macro / Prescrições completas (micro) & Camada~2 / 5 atributos multi-linha aplicáveis & $85{,}0\%$ / $2.854/3.294$ ($86{,}6\%$) \\
+Sinais de alarme / Mediana v2 & Prevalência lexical regex ($N=500$) / $S_{\text{pre}}^{(v2)}$$^\dagger$ & $157/500$ ($31{,}4\%$) / $95{,}45$ \\
+\bottomrule
+\end{tabular}%
+}
+\par\vspace{2pt}\raggedright\scriptsize
+$^*$Estratos congelados na v1 (medianas $50{,}0; 66{,}65; 75{,}0; 91{,}45$); na recalibração v2, $E_3$ atingiu $60{,}8\%$ no teto $100{,}0$ vs.\ $48{,}0\%$ em $E_4$ ($12$ sem \texttt{BHC}). $^\dagger$$S_{\text{pre}}^{(v2)} = 0{,}5\,\text{Comp}_i + 0{,}5\,\text{Pos}_i$ (mediana $95{,}45$); o escore $S_{\text{doc}}$ determinístico completo das Camadas~1--2 ($5$ dimensões) tem média $74{,}76 \pm 11{,}88$ ($N=500$) e $75{,}06 \pm 12{,}62$ ($n=50$; Tabela~\ref{tab:ablacoes_e_bf16}A).
+\end{table}
+
+\subsection{Benchmark dos Cinco Modelos ($N = 500$), Teste-Reteste e Comitê}
+
+No teste-reteste ($n = 20 \times 2$, $T = 0{,}0$), \texttt{Qwen-2.5-7B-Instruct} e \texttt{Meta-Llama-3.1-8B-Instruct} alcançaram reprodutibilidade perfeita ($\text{MAE} = 0{,}00$; $\text{ICC} = 1{,}000$). Na amostra completa ($N = 500$, Tabela~\ref{tab:benchmark_full500}), a validade sintática mostrou-se insuficiente como indicador isolado de auditoria: \texttt{Qwen} ($98{,}8\%$), \texttt{OpenBioLLM-8B} ($98{,}4\%$) e \texttt{Mistral-7B} ($98{,}2\%$) geraram JSON válido em larga escala, enquanto \texttt{LLaMA-3.1-8B} superou o corte de $5\%$ ($8{,}20\%$ de perdas e $83$ inversões de polaridade) e \texttt{BioMistral-7B} falhou integralmente ($0{,}0\%$).
+
+Quanto à fundamentação textual, somente \texttt{Qwen-2.5-7B-Instruct} sustentou alta ancoragem literal ($83{,}9\%$ macro): \texttt{Mistral-7B} caiu para $44{,}4\%$ (consumindo menor VRAM, $5{,}59\text{ GB}$), e \texttt{OpenBioLLM-8B} colapsou na ancoragem ($11{,}7\%$), exibiu severo efeito teto ($95{,}36$ IPW; $97{,}2\% \ge 85$) e emitiu $205/492$ veredictos \texttt{UNKNOWN} ($41{,}7\%$ de travas). As estimativas brutas, ponderadas por IPW ($\Delta \le 0{,}05$) e restritas à interseção ($n = 439$) convergiram estreitamente, e o \textbf{Subcomitê Geral (\texttt{Qwen+Mistral})} estabilizou o escore $S_{\text{doc}}$ IPW em $88{,}14$ ($13{,}6\%$ de travas).
+
+\input{tab_benchmark_full500.tex}
+
+\subsection{Ablações Arquiteturais (RQ2), Entrada sob 2.048 Tokens (RQ3) e BF16}
+
+Na Tabela~\ref{tab:ablacoes_e_bf16}, o \textbf{Painel A} confirma o papel do \textit{scaffolding} na ancoragem factual (\textbf{RQ2}): o modo \textit{zero-shot} derrubou a ancoragem no \texttt{Qwen} ($79{,}0\% \to 69{,}3\%$) e no \texttt{LLaMA} ($47{,}0\% \to 19{,}1\%$), enquanto o \textit{checklist} sem Ficha inflou os escores do \texttt{Qwen} para $98{,}79$. Embora o \texttt{LLaMA} \textit{zero-shot} tenha obtido $\text{MAE} = 0{,}39$ e $\text{QWK} = 0{,}171$ em $n = 36$, fê-lo com apenas $19{,}1\%$ de ancoragem e correlação ordinal não significativa ($\rho = 0{,}134$, $p = 0{,}434$).
+
+No \textbf{Painel B}, \textbf{H3 foi refutada}: sob janela de $2.048$ tokens e \texttt{max\_new\_tokens=450}, o \texttt{dual\_pass\_split} colapsou por truncamento na geração ($4{,}0\%$ de JSON válido no \texttt{Qwen}; $0{,}0\%$ no \texttt{LLaMA}), sendo superado pelo \texttt{segmented\_payload} ($96{,}0\%$ no \texttt{Qwen}), enquanto o \texttt{BioMistral-7B} manteve baixa adesão mesmo fora do \textit{dual-pass} ($40{,}0\%$ em \texttt{segmented\_payload} e $18{,}0\%$ em \texttt{full\_8k}). No \textbf{Painel C ($n = 20$)}, substituir NF4 por \texttt{bfloat16} elevou a VRAM em cerca de $2{,}4\times$ e a ancoragem entre $+9{,}6$ e $+24{,}0$ pontos percentuais, porém reduziu o JSON do \texttt{OpenBioLLM} para $80{,}0\%$, manteve o \texttt{BioMistral-7B} em $0/20$ e preservou o reteste exato ($100{,}0\%$).
+
+\input{tab_ablacoes_e_bf16.tex}
+
+\subsection{Degradação Sintética Pareada ($n=100$) e Viés de Extensão MedJUDGE}
+
+Pela convenção $\Delta = \text{Degradado} - \text{Original}$ (Tabela~\ref{tab:bons_vs_maus_laudos}, \textbf{Painel A}), as Modalidades A--C induziram quedas monotônicas altamente significativas ($p < 0{,}0001$; $d_z = -0{,}89$ a $-2{,}11$), permanecendo o ROUGE-L insensível a A e C ($0{,}9973$ e $0{,}9993$). Na Modalidade~D explícita, o pipeline híbrido superou ambos os componentes isolados ($-15{,}98$ versus $-12{,}63$ e $-7{,}16$; $p_{\text{Holm}} < 0{,}0001$), com Friedman não significativo ($p = 0{,}249$) porque a trava saturava a queda já em $5\%$ ($-14{,}96$). Em contrapartida, os três \textit{bypasses} semânticos (D1--D3) não foram captados ($p_{\text{Holm}} = 1{,}000$) e exibiram ganho espúrio ($+1{,}33$ a $+2{,}29$ pontos) decorrente da inserção de cabeçalho \texttt{BHC} sintético em notas originalmente sem essa seção.
+
+No \textbf{Painel B}, o \textit{padding} neutro ($+311{,}0$ palavras) satisfez o teste TOST na média ($\Delta = +0{,}096$ pontos, $p = 0{,}008$), mas apresentou instabilidade pontual ($\text{MAE} = 4{,}59$; variação máxima de $75{,}2$). Na correlação parcial controlada pelo consenso médico ($n = 37$ e $n = 50$), as \textbf{Camadas~1--2} mostraram-se livres de viés de extensão ($\rho_{\text{parcial}} = 0{,}154$, $p = 0{,}370$), ao passo que \texttt{Mistral}, \texttt{OpenBioLLM} e o Subcomitê penalizaram sumários mais longos ($\rho_{\text{parcial}}$ entre $-0{,}348$ e $-0{,}502$, $p \le 0{,}038$; em \texttt{Qwen}, $\rho_{\text{parcial}} = -0{,}282$, $p = 0{,}100$, e em \texttt{LLaMA}, $p = 0{,}108$, ambos não significativos em $n = 37$ e $n = 50$).
+
+\input{tab_bons_vs_maus_laudos.tex}
+
+\subsection{Avaliação Clínica Duplo-Cega ($n=37$), Sensibilidade ($n=50$) e Estabilidade}
+
+Na avaliação clínica cega ($0{,}0\%$ de \texttt{N/A}, Tabela~\ref{tab:concordancia_medicos}), P1 ($n = 50$) despendeu mediana de $643{,}0\text{ s}$ por sumário (média global $3{,}90 \pm 0{,}61$; $3{,}98 \pm 0{,}53$ em $n=37$) e P2 ($n = 37$) $1.272{,}0\text{ s}$ ($4{,}10 \pm 0{,}60$):
+\begin{enumerate}\setlength{\itemsep}{1.5pt}\setlength{\parskip}{0pt}\setlength{\topsep}{1.5pt}
+    \item \textbf{Concordância entre psiquiatras (Painel A):} O acordo global atingiu $\text{QWK} = 0{,}355$ $[0{,}224;\; 0{,}453]$, $\rho = 0{,}369$ ($p < 0{,}0001$), $\text{MAE} = 0{,}72$ e $84{,}9\%$ em $\pm 1$. $D_1$ ($0{,}521$) e $D_5$ ($0{,}357$) lideraram; $D_3$ sofreu efeito teto ($0{,}279$); e $D_4$ concentrou $17$ das $23$ notas com divergência superior a um ponto ($62{,}2\%$ da amostra) devido ao deslocamento médio de $1{,}06$ ponto entre P1 ($2{,}86$) e P2 ($3{,}92$).
+    \item \textbf{Camadas~1--2 versus LLMs em ICL (Painel B):} Na métrica primária contínua arredondada, os intervalos de confiança de $95\%$ de todos os avaliadores incluíram zero ($\text{QWK} = 0{,}000$ $[-0{,}303;\; 0{,}292]$ nas Camadas~1--2; $-0{,}050$ a $0{,}158$ nos LLMs), refletindo compressão de teto ($\approx 4{,}0$) e sensibilidade de semi-inteiros. Nas métricas contínuas secundárias e no piso discreto, porém, as \textbf{Camadas~1--2} lideraram em associação ordinal ($\rho = 0{,}299$, $p = 0{,}073$, vs.\ $\rho \le 0{,}093$), erro ($\text{MAE} = 0{,}44$ vs.\ $0{,}67\text{--}0{,}82$ no benchmark ICL, ressalvado o \texttt{LLaMA} \textit{zero-shot} na Tabela~\ref{tab:ablacoes_e_bf16}A), acordo em $\pm 1$ ($91{,}9\%$) e $\text{QWK}_{\text{piso}} = 0{,}268$ --- com destaque estatisticamente significativo em $D_4$ ($\text{QWK}=0{,}317$, $\rho=0{,}380$, $p=0{,}020$).
+    \item \textbf{Comparação individual, sensibilidade ($n = 50$) e pesos:} Frente a cada médico separadamente em $n = 37$, as Camadas~1--2 preservaram vantagem (P1: $\rho = 0{,}306$, $\text{MAE} = 0{,}43$; P2: $\rho = 0{,}230$, $\text{MAE} = 0{,}54$; LLMs com $\rho \le 0{,}129$ e $\text{MAE} \ge 0{,}69$). O teste de Mann-Whitney entre os $37$ casos pareados e os $13$ exclusivos de P1 foi nulo ($p \ge 0{,}070$). Em $n = 50$, as Camadas~1--2 mantiveram a liderança ($\text{QWK} = 0{,}291$, $\rho = 0{,}381$, $p = 0{,}006$, $\text{MAE} = 0{,}46$). A variação de $13$ vetores de pesos preservou o ranqueamento em $N = 500$ ($\rho_{\text{mín}} \ge 0{,}962$), oscilando o QWK ($n = 37$) em $[-0{,}056;\; 0{,}158]$.
+\end{enumerate}
+
+\input{tab_concordancia_medicos.tex}
+
+\section{Discussão}
+\label{sec:discussao}
+
+\subsection{Respostas às Perguntas de Pesquisa e Confronto com a Literatura}
+
+A hipótese \textbf{H1 foi parcialmente confirmada}: as Camadas~1--2 detectaram falhas explícitas A--C ($d_z = -0{,}89$ a $-2{,}11$), permaneceram isentas de viés de extensão e obtiveram o melhor alinhamento ordinal contínuo e o menor erro frente aos psiquiatras, ainda que com QWK primário contínuo nulo por efeito de escala e perdas previstas em \texttt{MSE}, \texttt{PPH}, negação e \textit{bypasses} D1--D3. A hipótese \textbf{H2 também foi parcialmente confirmada}: a Ficha de Fatos elevou a ancoragem literal e ampliou a sensibilidade na Modalidade~D explícita ($-15{,}98$ vs.\ $-7{,}16$), mas não produziu concordância clínica significativa em ICL nem evitou o viés negativo de extensão em \texttt{Mistral}, \texttt{OpenBioLLM} e no Subcomitê, expondo a dissociação entre citação literal e calibração (exemplificada pelo \texttt{OpenBioLLM-8B}). Por fim, \textbf{H3 não se sustentou}: sob $2.048$ tokens e \texttt{max\_new\_tokens=450}, o \texttt{dual\_pass\_split} sofreu truncamento sistemático, sendo superado pelo \texttt{segmented\_payload}.
+
+A fraca concordância dos juízes de 7B--8B em ICL converge com \citet{croxford2025evaluating} ($\text{ICC} = 0{,}332$ em \textit{zero-shot}; $0{,}560$ com QLoRA e DPO) e com \citet{dasula2026caretransition} ($\kappa = 0{,}226$). A diferença frente ao \textit{MedFactEval} \cite{grolleau2025medfacteval} ($\kappa = 0{,}75\text{--}0{,}81$) reflete a complexidade da tarefa: lá, dez modelos de fronteira verificaram três fatos binários pré-extraídos, enquanto aqui modelos compactos pontuaram escalas ordinais ($1\text{--}5$) sobre sumários psiquiátricos integrais $32{,}9\%$ mais extensos e mascarados. Esses achados alinham-se ao \textit{CliniBench} \cite{grundmann2025clinibench} e a \citet{marchal2025clinical} sobre a solidez de regras determinísticas frente a LLMs compactos não calibrados, atendendo às demandas de viés e validação humana do \textit{MedJUDGE} \cite{li2025medjudge}.
+
+\subsection{Diagnóstico Técnico de LLMs e Vinhetas Qualitativas Sintéticas (DUA)}
+
+Quatro lições arquiteturais destacam-se para futuras auditorias: \textbf{(1) Modelos biomédicos:} \texttt{BioMistral-7B} ($0{,}0\%$ JSON) e \texttt{OpenBioLLM-8B} ($11{,}7\%$ de ancoragem, efeito teto e $205$ \texttt{UNKNOWN}) degradaram na auditoria estruturada após ajuste em QA, favorecendo modelos gerais instruídos como o \texttt{Qwen-2.5-7B-Instruct} (sem generalizar à classe biomédica). \textbf{(2) NF4 vs.\ BF16 ($n = 20$):} a precisão plena elevou a VRAM em $\approx 2{,}4\times$ e a ancoragem em $+9{,}6$ a $+24{,}0$ pontos percentuais, mas derrubou o JSON do \texttt{OpenBioLLM} para $80{,}0\%$ e manteve o \texttt{BioMistral-7B} em $0/20$, descartando a quantização em 4 bits como causa do colapso sintático. \textbf{(3) Contexto longo e CFG:} o viés negativo em \texttt{full\_8k} e a cegueira aos \textit{bypasses} motivam substituir a triagem determinística por \textit{encoder} neural de inferência textual (NLI) e decodificação restrita por gramática (CFG). \textbf{(4) Calibração em $D_4$:} o deslocamento de $1{,}06$ ponto entre psiquiatras reforça a necessidade de calibração conjunta e adjudicação por terceiro avaliador.
+
+Sob o DUA PhysioNet, quatro vinhetas sintéticas ilustram esses mecanismos: \textbf{Q1 (Negação):} em \textit{``denies active suicidal ideation at discharge''}, o regex das Camadas~1--2 dispara ($8/157$ notas), mas o \texttt{Qwen} resolve a negação pela citação literal; \textbf{Q2 (Contradição):} nota completa com lítio suspenso na \texttt{BHC} e mantido na alta aciona a triagem determinística e limita o escore ao Nível~III ($-15{,}98$ pontos na Modalidade~D); \textbf{Q3 (Extensão):} acima de $3.500$ palavras, a Ficha de Fatos elevou a ancoragem em ambas as famílias (\texttt{LLaMA}: $19{,}1\% \to 47{,}0\%$; \texttt{Qwen}: $69{,}3\% \to 79{,}0\%$ em $n = 50$ e $83{,}9\%$ em $N = 500$); e \textbf{Q4 (Mascaramento):} com exame psíquico implícito na \texttt{HPI} e seguimento mascarado por \texttt{\_\_\_}, os psiquiatras divergiram mais de um ponto em $45{,}9\%$ dos casos em $D_4$.
+
+\section{Conclusão}
+\label{sec:conclusao}
+
+Este estudo propôs e avaliou um pipeline híbrido em cinco estágios para a auditoria documental de sumários de alta psiquiátrica do MIMIC-IV-Note v2.2. Entre os modelos de pesos abertos de 7B--8B avaliados em NF4, o \texttt{Qwen-2.5-7B-Instruct} destacou-se em validade JSON e ancoragem literal, enquanto os modelos biomédicos testados apresentaram falhas de sintaxe ou de calibração. As ablações complementares também refutaram a estratégia \texttt{dual\_pass\_split} sob janelas de $2.048$ tokens e revelaram viés negativo de extensão nos juízes generativos ativos. Na avaliação clínica duplo-cega, o módulo determinístico (Camadas~1--2) apresentou maior associação ordinal e menor erro absoluto do que os juízes LLM em contexto, mantendo-se isento desse viés. Essa vantagem, contudo, exige cautela: sob a métrica primária contínua, os intervalos de confiança de $95\%$ do QWK incluíram zero para todos os sistemas avaliados ($\text{QWK} = 0{,}000$ nas Camadas~1--2; $\text{LLMs} \le 0{,}158$), não permitindo estabelecer concordância clínica robusta nesse critério.
+
+Em conjunto, os resultados indicam que, na ausência de ajuste fino supervisionado sobre consenso clínico adjudicado, regras determinísticas auditáveis oferecem uma base mais estável para a auditoria documental, cabendo aos modelos compactos de 7B--8B um papel complementar, como na desambiguação de negações e na recuperação de citações literais. No estágio atual, portanto, o pipeline deve ser compreendido como um \textbf{recurso de apoio à triagem documental condicionado à revisão humana}, e não como um avaliador autônomo da qualidade dos registros clínicos.
+
+\subsection{Limitações e Trabalhos Futuros}
+\label{sec:limitacoes}
+
+Cinco limitações condicionam a interpretação dos achados. \textbf{(1)~Corpus:} a falha de descompressão DEFLATE impediu a recuperação de $19.579$ notas finais ($5{,}90\%$), sem que fosse possível verificar se a perda ocorreu independentemente da ordenação dos registros. \textbf{(2)~Avaliação clínica:} os $37$ casos pareados foram pontuados por dois psiquiatras coautores \cite{lekadir2025futureai}, sem terceiro adjudicador, registrando divergência superior a um ponto em $62{,}2\%$ das notas ($17/37$ em $D_4$) e concentração de $64{,}9\%$ da amostra nos estratos $E_3\text{--}E_4$ (efeito teto próximo a $4{,}0$). \textbf{(3)~Construto e analisador:} a auditoria restringiu-se a sumários isolados \cite{hegselmann2024faithful}; a rubrica \textit{ad hoc} $D_1\text{--}D_5$ e o escore de qualidade documental ($S_{\text{doc}}$) carecem de validação psicométrica e calibração piloto, enquanto o \texttt{Parser v2} (em inglês) requer auditoria manual formal e adaptação ao SUS \cite{kim2025psychiatry}. \textbf{(4)~Perturbações:} os cenários A--D são sintéticos, e a injeção de um cabeçalho \texttt{BHC} artificial gerou um artefato de confusão nos \textit{bypasses} semânticos D1--D3. \textbf{(5)~Escopo experimental:} avaliaram-se cinco modelos sob um único \textit{prompt} ($T = 0{,}0$), um piloto BF16 com $n = 20$ e o \texttt{dual\_pass\_split} limitado a \texttt{max\_new\_tokens=450}, sem decodificação restrita por gramática livre de contexto (CFG). Trabalhos futuros deverão priorizar validação multicêntrica em português no SUS com terceiro adjudicador externo e a adoção de \textit{encoders} neurais de Inferência em Linguagem Natural (NLI) para detectar \textit{bypasses} semânticos \cite{grundmann2025clinibench}, além da decodificação guiada por CFG e do ajuste fino via QLoRA e DPO sobre consensos clínicos adjudicados \cite{croxford2025evaluating}.
+
+\section*{Declaração de Uso de IA, Governança Ética e Reprodutibilidade}
+
+\textbf{Uso de IA e governança ética.} Ferramentas de assistência no ambiente Google Antigravity auxiliaram na implementação em Python, na revisão editorial e na diagramação em \LaTeX{}/TikZ; a concepção científica, a condução dos experimentos, a análise estatística, a avaliação clínica cega e a auditoria bibliográfica foram realizadas integralmente pelos autores. Em conformidade com o DUA do PhysioNet (certificação CITI), nenhum texto clínico bruto do MIMIC-IV foi enviado a APIs externas.
+
+\textbf{Ambiente e reprodutibilidade.} As rotinas em CPU executaram em \texttt{Python 3.12}, enquanto a inferência em GPU NVIDIA L4 ($22{,}03\text{ GB}$) utilizou \texttt{Python 3.13.16}, \texttt{torch 2.14.1+cu130}, \texttt{transformers 5.24.0} e \texttt{bitsandbytes 0.50.2}. O pacote reprodutível preserva os JSONs agregados livres de texto clínico (nos quais $S_{\text{doc}}$ aparece sob a chave legada \texttt{cq\_ds}) e fixa o \textit{prompt} \texttt{v3.0\_\allowbreak pdqi9\_\allowbreak psych\_\allowbreak scaffold}, \texttt{seed=42}, os \textit{hashes} SHA-256 das coortes ($N=500$: \texttt{ab9054c5...}; $n=50$: \texttt{bffefc1a...}) e os \textit{checkpoints} avaliados: \texttt{Qwen/\allowbreak Qwen2.5-\allowbreak 7B-\allowbreak Instruct} (\texttt{a09a3545}, Apache~2.0), \texttt{mistralai/\allowbreak Mistral-\allowbreak 7B-\allowbreak Instruct-\allowbreak v0.3} (\texttt{c170c708}, Apache~2.0), \texttt{BioMistral/\allowbreak BioMistral-\allowbreak 7B} (\texttt{9a11e1ff}, Apache~2.0), \texttt{aaditya/\allowbreak Llama3-\allowbreak OpenBioLLM-\allowbreak 8B} (\texttt{70d6bb52}, Llama~3) e \texttt{meta-llama/\allowbreak Meta-\allowbreak Llama-\allowbreak 3.1-\allowbreak 8B-\allowbreak Instruct} (\texttt{0e9e39f2}, Llama~3.1).
+
+\bibliographystyle{sbc}
+\bibliography{artigo_referencias}
+
+\end{document}

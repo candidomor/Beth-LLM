@@ -1,0 +1,193 @@
+\begin{tikzpicture}[
+    font=\sffamily\scriptsize,
+    >=Stealth,
+    mainbox/.style={
+        rectangle,
+        rounded corners=3pt,
+        draw=blue!55!black,
+        fill=blue!5,
+        line width=0.65pt,
+        align=center,
+        inner sep=5pt,
+        text width=8.25cm
+    },
+    startbox/.style={
+        rectangle,
+        rounded corners=3pt,
+        draw=black!65,
+        fill=gray!10,
+        line width=0.65pt,
+        align=center,
+        inner sep=5pt,
+        text width=8.25cm
+    },
+    exclbox/.style={
+        rectangle,
+        rounded corners=3pt,
+        draw=black!55,
+        fill=gray!7,
+        line width=0.6pt,
+        align=left,
+        inner sep=5pt,
+        text width=5.25cm
+    },
+    warnbox/.style={
+        rectangle,
+        rounded corners=3pt,
+        draw=red!60!black,
+        fill=red!5,
+        line width=0.6pt,
+        align=left,
+        inner sep=5pt,
+        text width=5.25cm
+    },
+    stratbox/.style={
+        rectangle,
+        rounded corners=3pt,
+        draw=teal!60!black,
+        fill=teal!6,
+        line width=0.6pt,
+        align=center,
+        inner sep=4pt,
+        text width=3.18cm
+    },
+    cohortbox/.style={
+        rectangle,
+        rounded corners=3pt,
+        draw=blue!65!black,
+        fill=blue!9,
+        line width=0.75pt,
+        align=center,
+        inner sep=5pt,
+        text width=12.4cm
+    },
+    valbox/.style={
+        rectangle,
+        rounded corners=3pt,
+        draw=green!55!black,
+        fill=green!7,
+        line width=0.75pt,
+        align=center,
+        inner sep=5pt,
+        text width=12.4cm
+    },
+    arr/.style={->, line width=0.75pt, draw=black!75},
+    arrex/.style={->, line width=0.7pt, draw=black!65, densely dashed},
+    lbl/.style={font=\sffamily\fontsize{7}{8}\selectfont, text=black!80, align=center}
+]
+
+% ================= LINHA 1: UNIVERSO OFICIAL vs. TRUNCAMENTO FÍSICO =================
+\node[startbox] (b1) at (4.25, 0) {
+    \textbf{Universo Oficial MIMIC-IV-Note v2.2} (\texttt{discharge.csv.gz})\\
+    $331.794$ sum\'{a}rios de alta (\texttt{DS}, todos os servi\c{c}os hospitalares)
+};
+
+\node[warnbox] (ex1) at (12.10, 0) {
+    \textbf{Truncamento f\'{i}sico local (DEFLATE)}\\
+    Falha \texttt{zlib.error} aos $94{,}12\%$ ($1.072.168.984$ B)\\
+    $-19.579$ sum\'{a}rios \texttt{DS} ileg\'{i}veis ($5{,}90\%$)\\
+    ($21$ linhas corrompidas descartadas; $0$ \texttt{AD} reais)
+};
+
+\draw[arrex] (b1.east) -- (ex1.west);
+
+% ================= LINHA 2: SUMÁRIOS VÁLIDOS vs. OUTROS SERVIÇOS =================
+\node[mainbox] (b2) at (4.25, -1.85) {
+    \textbf{Sum\'{a}rios \texttt{DS} \'{I}ntegros Lidos Localmente}\\
+    $312.215$ sum\'{a}rios \texttt{DS} ($94{,}10\%$; \texttt{subject\_id} $10.000.883\text{--}19.418.764$)
+};
+
+\node[exclbox] (ex2) at (12.10, -1.85) {
+    \textbf{Outros servi\c{c}os hospitalares}\\
+    $-305.084$ sum\'{a}rios \texttt{DS} n\~{a}o psiqui\'{a}tricos ($97{,}716\%$)
+};
+
+\draw[arr] (b1.south) -- (b2.north);
+\draw[arrex] (b2.east) -- (ex2.west);
+
+% ================= LINHA 3: POOL PSIQUIÁTRICO vs. FILTROS =================
+\node[mainbox] (b3) at (4.25, -3.75) {
+    \textbf{Pool Psiqui\'{a}trico Eleg\'{i}vel (\texttt{Service: PSYCHIATRY})}\\
+    $N_{\text{pool}} = 7.131$ sum\'{a}rios \texttt{DS} ($2{,}284\%$ de $312.215$; $5.279$ pacientes \'{u}nicos)\\
+    Mediana $1.987{,}0$ palavras ($\text{IQR} = 942{,}0$; $Q_1 = 1.566{,}0$; $Q_3 = 2.508{,}0$; m\'{i}n.\ $227$)
+};
+
+\node[exclbox] (ex3) at (12.10, -3.75) {
+    \textbf{Filtros de elegibilidade (\texttt{sampling.py})}\\
+    Tipo $\neq$ \texttt{DS}: $0$ descartes\\
+    Extens\~{a}o $< 150$ palavras: $0$ descartes
+};
+
+\draw[arr] (b2.south) -- (b3.north);
+\draw[arrex] (b3.east) -- (ex3.west);
+
+% ================= LINHA 4: ESTRATIFICAÇÃO E1-E4 =================
+\node[stratbox] (e1) at (1.95, -6.75) {
+    \textbf{$E_1$ (\texttt{Low})}\\[2pt]
+    Pop.\ $25{,}61\%$\\
+    Amostra: $n = 125$\\
+    $\text{IPW} = 1{,}0244$\\
+    Ref.\ cl\'{i}nica: $n = 12$
+};
+
+\node[stratbox] (e2) at (5.65, -6.75) {
+    \textbf{$E_2$ (\texttt{MediumLow})}\\[2pt]
+    Pop.\ $24{,}48\%$\\
+    Amostra: $n = 125$\\
+    $\text{IPW} = 0{,}9792$\\
+    Ref.\ cl\'{i}nica: $n = 12$
+};
+
+\node[stratbox] (e3) at (9.35, -6.75) {
+    \textbf{$E_3$ (\texttt{MediumHigh})}\\[2pt]
+    Pop.\ $25{,}47\%$\\
+    Amostra: $n = 125$\\
+    $\text{IPW} = 1{,}0188$\\
+    Ref.\ cl\'{i}nica: $n = 13$
+};
+
+\node[stratbox] (e4) at (13.05, -6.75) {
+    \textbf{$E_4$ (\texttt{High})}\\[2pt]
+    Pop.\ $24{,}44\%$\\
+    Amostra: $n = 125$\\
+    $\text{IPW} = 0{,}9776$\\
+    Ref.\ cl\'{i}nica: $n = 13$
+};
+
+% Barramento superior de b3 para E1-E4 (folga vertical explícita acima de e1..e4.north)
+\coordinate (bus_top) at (7.50, -5.58);
+\draw (b3.south) -- ++(0, -0.30) -| (bus_top);
+\node[lbl, fill=white, inner sep=2pt] (strat_hdr) at (7.50, -5.12) {
+    \textbf{Estratifica\c{c}\~{a}o v1 (\texttt{seed = 42}, \texttt{pd.qcut} sobre $S_{\text{pre}} = 0{,}5\,\text{Comp} + 0{,}5\,\text{Pos}$)}
+};
+\draw[arr] (bus_top) -| (e1.north);
+\draw[arr] (bus_top) -| (e2.north);
+\draw[arr] (bus_top) -| (e3.north);
+\draw[arr] (bus_top) -| (e4.north);
+
+% ================= LINHA 5: COORTE CONGELADA N=500 =================
+\node[cohortbox] (b5) at (7.50, -8.85) {
+    \textbf{Coorte Experimental Congelada ($N = 500$; SHA-256 \texttt{ab9054c5...})}\\[2pt]
+    $500$ sum\'{a}rios \texttt{DS} ($125$/estrato) $|$ \textbf{$486$ pacientes \'{u}nicos} ($473 \times 1$, $12 \times 2$, $1 \times 3$ notas)\\
+    Camadas 1--2 e benchmark dos 5 LLMs conclu\'{i}dos + \textit{\mbox{Cluster} Bootstrap} estratificado BCa ($5.000$ r\'{e}plicas, IPW e bruto)
+};
+
+% Convergência de E1-E4 para b5
+\coordinate (merge_top) at (7.50, -7.82);
+\draw (e1.south) |- (merge_top);
+\draw (e2.south) |- (merge_top);
+\draw (e3.south) |- (merge_top);
+\draw (e4.south) |- (merge_top);
+\draw[arr] (merge_top) -- (b5.north);
+
+% ================= LINHA 6: SUBCOORTE DE REFERÊNCIA CLÍNICA n=50 / PAREADA n=37 =================
+\node[valbox] (b6) at (7.50, -10.95) {
+    \textbf{Subcoorte de Refer\^{e}ncia Cl\'{i}nica ($n = 50$; SHA-256 \texttt{bffefc1a...}) e Interse\c{c}\~{a}o Pareada ($n = 37$)}\\[2pt]
+    $50$ sum\'{a}rios \texttt{DS} ($12, 12, 13, 13$ em $E_1\text{--}E_4$; $50$ pac.\ \'{u}nicos) avaliados na abla\c{c}\~{a}o (4 vias) e pelo Psiquiatra 1 (sensibilidade)\\
+    \textbf{Coorte cl\'{i}nica prim\'{a}ria pareada ($n = 37$)}: avaliada por ambos os psiquiatras ($7\,E_1, 6\,E_2, 11\,E_3, 13\,E_4$) na plataforma Cloud Run
+};
+
+\draw[arr] (b5.south) -- (b6.north)
+    node[lbl, midway, right=4pt] {Subamostra estratificada ($\text{seed}=42$)};
+
+\end{tikzpicture}

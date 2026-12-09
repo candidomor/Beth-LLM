@@ -1,0 +1,163 @@
+\begin{tikzpicture}[
+    font=\sffamily\scriptsize,
+    >=Stealth,
+    boxbase/.style={
+        rectangle,
+        rounded corners=3pt,
+        draw=black!65,
+        line width=0.65pt,
+        align=center,
+        inner sep=4pt
+    },
+    boxinput/.style={boxbase, fill=gray!10, draw=black!65},
+    boxdet/.style={boxbase, fill=blue!6, draw=blue!55!black},
+    boxbridge/.style={boxbase, fill=teal!9, draw=teal!60!black, densely dashed, line width=0.75pt},
+    boxllm/.style={boxbase, fill=violet!6, draw=violet!55!black},
+    boxsubllm/.style={rectangle, rounded corners=2pt, draw=violet!45!black, fill=white, line width=0.5pt, align=center, inner sep=3.5pt},
+    boxc4/.style={boxbase, fill=orange!9, draw=orange!65!black},
+    boxval/.style={boxbase, fill=green!7, draw=green!55!black},
+    grpbox/.style={rectangle, rounded corners=4pt, draw=black!50, dashed, line width=0.6pt},
+    arr/.style={->, line width=0.75pt, draw=black!75},
+    arrdet/.style={->, line width=0.75pt, draw=teal!65!black, densely dashed},
+    arrsap/.style={<->, line width=0.8pt, draw=green!50!black, densely dashed},
+    lbl/.style={font=\sffamily\fontsize{7}{8}\selectfont, text=black!80, align=center}
+]
+
+% ================= FAIXA 1: ENTRADA E CAMADAS DETERMINÍSTICAS EM CPU =================
+\node[boxinput, text width=2.82cm, minimum height=1.24cm] (mimic) at (0, 0) {
+    \textbf{MIMIC-IV-Note v2.2}\\[1pt]
+    \texttt{discharge.csv.gz}\\
+    (\textit{local em CPU})\\
+    \texttt{PSYCHIATRY} (\texttt{DS})\\
+    $312.215$ v\'{a}lidas
+};
+
+\node[boxdet, text width=3.10cm, minimum height=1.22cm, right=0.38cm of mimic] (e0) {
+    \textbf{Etapa 0: Coorte \& IPW}\\[1pt]
+    Congelamento SHA-256\\
+    (\texttt{seed=42})\\
+    Estratos $E_1\text{--}E_4$ + IPW\\
+    $N = 500$ ($n = 50$ ref.)
+};
+
+\node[boxdet, text width=3.02cm, minimum height=1.22cm, right=0.33cm of e0] (c1) {
+    \textbf{Camada 1: Parser v2}\\[1pt]
+    20 \^{a}ncoras + 13 terminais\\
+    4 status de se\c{c}\~{a}o\\
+    Consolida\c{c}\~{a}o multi-linha\\
+    de prescri\c{c}\~{o}es
+};
+
+\node[boxdet, text width=4.15cm, minimum height=1.22cm, right=0.33cm of c1] (c2) {
+    \textbf{Camada 2: Regras \&}\\\textbf{Contradi\c{c}\~{o}es}\\[1pt]
+    Completude ($\mathcal{M}$) e Posologia\\
+    ISMP, \textit{Red Flags} e Funcional\\
+    Triagem determin\'{i}stica inter-se\c{c}\~{o}es\\
+    + Similaridade TF cosseno
+};
+
+\node[lbl, anchor=south] (lbl_cpu) at ($(e0.north)!0.5!(c2.north) + (0, 0.08)$) {
+    \textbf{Processamento Determin\'{i}stico Local em CPU (Conformidade DUA PhysioNet)}
+};
+\begin{scope}[on background layer]
+    \node[grpbox, fill=blue!2, draw=blue!40!black, fit=(e0)(c1)(c2)(lbl_cpu), inner xsep=7pt, inner ysep=4pt] (grp_cpu) {};
+\end{scope}
+
+% Setas horizontais da Faixa 1
+\draw[arr] (mimic.east) -- (e0.west);
+\draw[arr] (e0.east) -- (c1.west);
+\draw[arr] (c1.east) -- (c2.west);
+
+% ================= FAIXA 2: PONTE SIMBÓLICA (FICHA DE FATOS) =================
+\coordinate (c12_mid) at ($(c1.center)!0.5!(c2.center)$);
+\node[boxbridge, text width=7.55cm, minimum height=0.78cm, anchor=north] (ficha) at ($(c12_mid |- grp_cpu.south) + (0, -0.26)$) {
+    \textbf{Ficha de Fatos Determin\'{i}stica} (\texttt{8k completa} / \texttt{2k compacta})\\[1pt]
+    S\'{i}ntese: cobertura ($\mathcal{M}$), posologia, siglas ISMP,\\
+    alertas de contradi\c{c}\~{a}o por regras e texto pr\'{e}-segmentado
+};
+
+\draw[arr] (c1.south) -- (c1.south |- ficha.north);
+\draw[arr] (c2.south) -- (c2.south |- ficha.north);
+
+% ================= FAIXA 3: CAMADA 3 (5 LLMs + ANCORAGEM LITERAL) =================
+\node[boxsubllm, text width=3.80cm, minimum height=0.98cm, anchor=north west] (m8k) at ($(mimic.west |- ficha.south) + (0.20, -0.92)$) {
+    \textbf{\texttt{full\_8k} (4 modelos)}\\[1pt]
+    Qwen-2.5-7B-Instruct\\
+    Mistral-7B-Instruct-v0.3\\
+    Llama3-OpenBioLLM-8B\\
+    Meta-Llama-3.1-8B-Instruct
+};
+
+\node[boxsubllm, text width=3.70cm, minimum height=0.98cm, right=0.35cm of m8k] (m2k) {
+    \textbf{\texttt{dual\_pass\_split} (2.048 tok)}\\[1pt]
+    BioMistral-7B\\
+    P1: $D_1, D_2, D_5$ ($860$ tok)\\
+    P2: $D_3, D_4$ ($760$ tok)\\
+    Fus\~{a}o disjunta de escores
+};
+
+\node[lbl, anchor=south] (lbl_llms) at ($(m8k.north)!0.5!(m2k.north) + (0, 0.08)$) {
+    \textbf{5 Modelos de Pesos Abertos (7B--8B, NF4 4 bits)}
+};
+\begin{scope}[on background layer]
+    \node[boxllm, fit=(m8k)(m2k)(lbl_llms), inner sep=4.5pt] (c3_llms) {};
+\end{scope}
+
+\node[boxllm, text width=5.15cm, minimum height=1.46cm, anchor=east] (c3_audit) at ($(c2.east |- c3_llms.center)$) {
+    \textbf{Ancoragem Literal \& JSON}\\[1pt]
+    Esquema em 3 n\'{i}veis (\texttt{INFERENCE\_ERROR})\\
+    \textit{SequenceMatcher} $\ge 0{,}85$ + polaridade\\
+    Checklist (9 itens, \textit{scaffolding})\\
+    Escores ordinais Likert $J_1\text{--}J_5$
+};
+
+\node[lbl, anchor=south west] (lbl_gpu) at ($(c3_llms.north west) + (0.05, 0.08)$) {
+    \textbf{Camada 3: Juiz LLM em GPU Controlada ($T = 0{,}0$)}
+};
+\begin{scope}[on background layer]
+    \node[grpbox, fill=violet!2, draw=violet!45!black, fit=(c3_llms)(c3_audit)(lbl_gpu), inner sep=4.5pt] (grp_gpu) {};
+\end{scope}
+
+% Conexões da Ficha -> Camada 3 -> Auditoria (cotovelo fora de grp_gpu)
+\coordinate (ficha_drop) at ($(ficha.south) + (0, -0.24)$);
+\coordinate (c3_entry) at ($(m2k.north east) + (-0.30, 0)$);
+\draw[arr] (ficha.south) -- (ficha_drop) -| (c3_llms.north -| c3_entry);
+\draw[arr] (c3_llms.east |- c3_audit.west) -- (c3_audit.west);
+
+% ================= FAIXA 4: CAMADA 4 (S_doc + TRAVA) E AVALIAÇÃO CLÍNICA =================
+\node[boxc4, text width=7.65cm, minimum height=1.22cm, anchor=north west] (c4) at ($(mimic.west |- grp_gpu.south) + (0, -0.54)$) {
+    \textbf{Camada 4: Escore Documental ($S_{\text{doc}}$) + Trava N\~{a}o-Compensat\'{o}ria}\\[1pt]
+    Fus\~{a}o determin\'{i}stica-generativa ($M_k + \tilde{J}_k$) em $D_1\text{--}D_5$ ($0\text{--}100$)\\
+    \textbf{Trava:} contradi\c{c}\~{a}o determ., alergia, $M_3 < 40$ ou achado cr\'{i}tico ancorado\\
+    (qu\'{o}rum $\ge 2$ em comit\^{e}) $\Rightarrow$ teto compuls\'{o}rio $\le$ N\'{i}vel III
+};
+
+\node[boxval, text width=5.15cm, minimum height=1.22cm, anchor=north east] (val) at ($(c2.east |- c4.north)$) {
+    \textbf{Avalia\c{c}\~{a}o Cl\'{i}nica ($n = 37$ / $n = 50$ P1)}\\[1pt]
+    2 Psiquiatras (cego a estratos/C1--3)\\
+    Escala $D_1\text{--}D_5$ (ref.\ pr\'{e}-adjudica\c{c}\~{a}o)\\
+    Sensibilidade $n = 50$ + piso discreto\\
+    + MedJUDGE parcial e pesos de $S_{\text{doc}}$
+};
+
+% Seta de saída da Camada 3 para Camada 4 (cotovelo abaixo de grp_gpu e bem acima de val)
+\coordinate (c3_exit_bus) at ($(c3_audit.south |- grp_gpu.south) + (0, -0.28)$);
+\coordinate (c4_in_x) at ($(c4.north east) + (-1.05, 0)$);
+\draw[arr] (c3_audit.south) -- (c3_exit_bus) -| (c4_in_x);
+\node[lbl, fill=white, inner sep=2pt] at ($(c3_exit_bus -| val.west) + (-0.55, 0)$) {
+    $\tilde{J}_1\text{--}\tilde{J}_5$ e achados ancorados
+};
+
+% Alimentação direta determinística Camada 2/Ficha -> Camada 4 pela margem esquerda
+\coordinate (left_rail) at ($(mimic.west) + (-0.65, 0)$);
+\draw[arrdet] (ficha.west) -- (left_rail |- ficha.west) |- (c4.west);
+\node[lbl, fill=white, inner sep=2pt, anchor=south] at ($(left_rail |- ficha.west)!0.5!(ficha.west) + (0, 0.06)$) {
+    $M_1, M_3$, contradi\c{c}\~{o}es, alergia (fus\~{a}o e trava)
+};
+
+% Comparação dupla SAP entre Camada 4 e Validação Clínica
+\draw[arrsap] (c4.east) -- (val.west)
+    node[lbl, midway, above=2pt] {\textbf{SAP:} QWK}
+    node[lbl, midway, below=2pt] {(prim\'{a}ria)};
+
+\end{tikzpicture}

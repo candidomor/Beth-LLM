@@ -1,0 +1,57 @@
+\begin{table}[t!]
+\centering
+\caption{Ablação Arquitetural, Representação de Entrada ($n = 50$) e Sensibilidade NF4 vs.\ BF16 ($n = 20$)}
+\label{tab:ablacoes_e_bf16}
+\setlength{\aboverulesep}{1.8pt}
+\setlength{\belowrulesep}{1.8pt}
+\renewcommand{\arraystretch}{0.86}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llrrrrrrr@{}}
+\toprule
+\multicolumn{9}{@{}l}{\textbf{Painel A: Ablação Arquitetural em 4 Configurações ($n = 50$) e Alinhamento à Referência Clínica ($n = 37$)}} \\
+\midrule
+\textbf{Configuração} & \textbf{Modelo} & \textbf{$n_{\text{vál.}}/50$} & \textbf{$S_{\text{doc}}$ Média (DP)} & \textbf{JSON} & \textbf{Ancoragem} & \textbf{QWK ($n=37$)} & \textbf{$\rho$} & \textbf{MAE} \\
+\midrule
+\textbf{(i)} Camadas 1--2 isoladas & Determinístico & 50/50 & 75,06 (12,62) & 100,0\% & --- & 0,000 & 0,299 & 0,44 \\
+\textbf{(ii)} \textit{Zero-shot} PDQI-9 & Qwen-2.5-7B & 50/50 & 67,37 (9,57) & 100,0\% & 69,3\% & 0,087 & 0,115 & 0,57 \\
+\textbf{(ii)} \textit{Zero-shot} PDQI-9 & LLaMA-3.1-8B & 49/50 & 73,46 (11,20) & 98,0\% & 19,1\% & 0,171 & 0,134 & 0,39 \\
+\textbf{(iii)} Checklist (sem Ficha) & Qwen-2.5-7B & 50/50 & 98,79 (4,82) & 100,0\% & 86,1\% & 0,042 & 0,274 & 0,94 \\
+\textbf{(iii)} Checklist (sem Ficha) & LLaMA-3.1-8B & 44/50 & 80,16 (30,94) & 88,0\% & 42,0\% & 0,041 & 0,014 & 0,75 \\
+\textbf{(iv)} Híbrido Completo & Qwen-2.5-7B & 49/50 & 87,01 (15,55) & 98,0\% & 79,0\% & 0,000 & -0,051 & 0,71 \\
+\textbf{(iv)} Híbrido Completo & LLaMA-3.1-8B & 45/50 & 83,47 (22,44) & 90,0\% & 47,0\% & -0,050 & 0,093 & 0,74 \\
+\midrule
+\multicolumn{9}{@{}l}{\textbf{Painel B: Ablação Cruzada de Representação de Entrada ($n = 50$) --- Teste de RQ3 / H3}} \\
+\midrule
+\textbf{Modelo} & \textbf{Representação} & \textbf{Cobertura} & \textbf{$S_{\text{doc}}$ Média} & \textbf{JSON} & \textbf{Ancoragem} & \textbf{MAE vs.\ 8k} & \textbf{$r$ vs.\ 8k} & \textbf{Estouro 2k} \\
+\midrule
+Qwen-2.5-7B (8k) & \texttt{segmented\_payload} & 54,3\% & 84,27 & 96,0\% & 90,8\% & 5,74 & 0,699 & Previsto$^\dagger$ \\
+Qwen-2.5-7B (8k) & \texttt{dual\_pass\_split} & 75,1\% & 33,71 & 4,0\% & 66,7\% & 54,31 & 0,298 & 48/50$^*$ \\
+Qwen-2.5-7B (8k) & \texttt{full\_8k} (ref.) & 77,9\% & 87,01 & 98,0\% & 79,0\% & 0,00 & 1,000 & 0/50 \\
+LLaMA-3.1-8B (8k) & \texttt{segmented\_payload} & 54,3\% & 79,73 & 88,0\% & 69,7\% & 11,51 & 0,498 & Previsto$^\dagger$ \\
+LLaMA-3.1-8B (8k) & \texttt{dual\_pass\_split} & 75,1\% & 25,53 & 0,0\% & --- & 58,75 & 0,089 & 50/50$^*$ \\
+LLaMA-3.1-8B (8k) & \texttt{full\_8k} (ref.) & 77,9\% & 83,47 & 90,0\% & 47,0\% & 0,00 & 1,000 & 0/50 \\
+BioMistral-7B (2k) & \texttt{segmented\_payload} & 54,3\% & 38,26 & 40,0\% & 100,0\% & 20,41 & 0,094 & Previsto$^\dagger$ \\
+BioMistral-7B (2k) & \texttt{dual\_pass\_split} & 31,0\% & 23,66 & 0,0\% & --- & 11,13 & 0,197 & 0/50$^*$ \\
+BioMistral-7B (2k) & \texttt{full\_8k} (ref.) & 75,7\% & 32,54 & 18,0\% & 50,0\% & 0,00 & 1,000 & 0/50 \\
+\bottomrule
+\end{tabular}%
+}
+\par\vspace{2pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+\multicolumn{8}{@{}l}{\textbf{Painel C: Sensibilidade à Quantização NF4 4 bits vs.\ BF16 ($n = 20$ Piloto + Teste-Reteste $T = 0{,}0$)}} \\
+\midrule
+\textbf{Modelo} & \textbf{JSON (NF4/BF16)} & \textbf{Ancoragem (NF4/BF16)} & \textbf{Inv.} & \textbf{$S_{\text{doc}}$ (NF4/BF16)} & \textbf{Latência (s)} & \textbf{VRAM (GB)} & \textbf{Reteste (NF4/BF16)} \\
+\midrule
+Qwen-2.5-7B-Instruct & 95,0\% / 95,0\% & 81,5\% / 91,1\% & 1 / 2 & 89,27 / 83,17 & 27,9 / 35,9 & 6,38 / 15,37 & 100,0\% / 100,0\% \\
+Mistral-7B-Instruct-v0.3 & 100,0\% / 100,0\% & 50,5\% / 46,7\% & 3 / 2 & 89,28 / 87,55 & 40,8 / 39,6 & 6,38 / 15,05 & --- \\
+Llama3-OpenBioLLM-8B & 100,0\% / 80,0\% & 12,5\% / 36,5\% & 0 / 0 & 96,47 / 95,54 & 45,7 / 52,7 & 6,80 / 16,41 & --- \\
+Meta-Llama-3.1-8B-Instruct & 90,0\% / 100,0\% & 53,7\% / 69,2\% & 0 / 1 & 91,99 / 88,22 & 47,3 / 49,1 & 6,80 / 16,42 & 100,0\% / 100,0\% \\
+BioMistral-7B (\texttt{Dual-Pass}) & 0,0\% / 0,0\% & --- / --- & 0 / 0 & --- / --- & 6,7 / 5,3 & 6,38 / 13,88 & --- \\
+\bottomrule
+\end{tabular}%
+}
+\par\vspace{2pt}\raggedright\scriptsize
+\textit{Nota:} $^*$Em \texttt{dual\_pass\_split}, Qwen ($48/50$) e LLaMA ($50/50$) atingiram \texttt{max\_new\_tokens=450} na saída; BioMistral falhou com $0/50$ estouros de saída em NF4 e BF16. $^\dagger$\textit{Previsto}: truncamento determinístico a $\approx 1.500$ tokens ($43/50$); somando \textit{prompt} e Ficha, $44\text{--}47/50$ excederam $2.048$ tokens BPE ($0/50$ estouros de saída em Qwen/LLaMA; $12/50$ em BioMistral). Reteste ($n = 20 \times 2$, $T = 0{,}0$): $100{,}0\%$ exato ($\text{ICC} = 1{,}000$; $\text{MAE} = 0{,}00$) em NF4 e BF16.
+\end{table}

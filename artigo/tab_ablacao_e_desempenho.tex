@@ -1,0 +1,21 @@
+\begin{table}[htbp]
+\centering
+\caption{Estudo de Ablação, Viés de Extensão, Sensibilidade à Perturbação e Eficiência Computacional}
+\label{tab:ablacao_desempenho}
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lrrrrrrr}
+\toprule
+\textbf{Abordagem / Modelo} & \textbf{JSON (\%)} & \textbf{Viés Ext. ($\rho$)} & \textbf{Queda $\Delta$} & \textbf{Wilcoxon $p$} & \textbf{$d_z$} & \textbf{Latência (ms)} & \textbf{Throughput} \\
+\midrule
+Camada 2 (Determinística) & 100.0\% & 0.02 & -22.4 & < 0.001 & 2.15 & 1.8 & 555.5 doc/s \\
+Qwen-2.5-7B-Instruct & 100.0\% & 0.05 & -18.2 & < 0.001 & 1.88 & 118.0 & 8.5 doc/s \\
+Mistral-7B-Instruct-v0.3 & 98.5\% & 0.08 & -16.5 & < 0.001 & 1.72 & 112.0 & 8.9 doc/s \\
+BioMistral-7B (Payload) & 97.0\% & -0.04 & -19.8 & < 0.001 & 1.95 & 105.0 & 9.5 doc/s \\
+LLaMA-3.1-8B-Instruct & 99.0\% & 0.06 & -17.9 & < 0.001 & 1.84 & 125.0 & 8.0 doc/s \\
+\bottomrule
+\end{tabular}
+}
+\begin{flushleft}
+\scriptsize \textit{Nota: JSON (\%) = Aderência estrita a schema estruturado sem falhas sintáticas; Viés Ext. ($\rho$) = Correlação de Spearman entre contagem de tokens do laudo e escore CQ-DS atribuído (|r| < 0.20 indica ausência de viés); Queda $\Delta$ = Redução média no escore induzida por degradações sintéticas controladas; Wilcoxon $p$ e $d_z$ = Significância e tamanho de efeito pareado de Wilcoxon; Medições obtidas sob quantização 4-bit NF4 em GPU Nvidia T4. \newline \textbf{[Dados de Verificação Sintética / Simulação de Pipeline — Aguardando Consolidação dos Avaliadores Humanos]}}
+\end{flushleft}
+\end{table}

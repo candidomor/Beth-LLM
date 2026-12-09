@@ -1,0 +1,443 @@
+# ==============================================================================
+# EXPERIMENT CONFIGURATION: AVALIAÇÃO DE QUALIDADE DE SUMÁRIOS DE ALTA DE PSIQUIATRIA (MIMIC-IV)
+# Padrão de Arquitetura Científica e Governança de Dados para Artigo SBC
+# ==============================================================================
+
+meta:
+  project_title: "Avaliação de Qualidade Documental em Sumários de Alta Psiquiátrica com Modelos de Linguagem de Pesos Abertos"
+  target_venue: "SBC (Sociedade Brasileira de Computação)"
+  dataset_target: "MIMIC-IV-Note v2.2 — Service: PSYCHIATRY (N_pool = 7.131)"
+  version: "3.0.0"
+
+# ------------------------------------------------------------------------------
+# 1. GOVERNANÇA DE DADOS E CONFORMIDADE PHYSIONET
+# ------------------------------------------------------------------------------
+governance:
+  physionet_dua_strict: true
+  allow_mock_in_final_sbc_tables: false    # Trava de segurança: impede mock em tabelas do artigo
+  allow_silent_mock_fallback_on_error: false
+  anonymization_token: "___"
+  raw_data_archive: "data/discharge.csv.gz"
+  local_sample_db: "data/explorer.db"
+  local_psychiatry_table: "psychiatry_discharge_notes"
+  track_provenance: true
+
+# ------------------------------------------------------------------------------
+# 2. REPRODUTIBILIDADE CIENTÍFICA
+# ------------------------------------------------------------------------------
+reproducibility:
+  seed: 42
+  numpy_seed: 42
+  torch_seed: 42
+  deterministic_cudnn: true
+
+# ------------------------------------------------------------------------------
+# 3. ETAPA 0: SELEÇÃO PSIQUIÁTRICA, ESTRATIFICAÇÃO E PERTURBAÇÃO SINTÉTICA
+# ------------------------------------------------------------------------------
+step_0_selection_stratification:
+  service_filter: "PSYCHIATRY"             # Escopo 100% Sumários de Alta Psiquiátricos
+  eligible_pool_size: 7131                 # Extraídos das notas indexadas do MIMIC-IV-Note
+  filter_short_addenda: true
+  min_word_count: 150                      # Descarta adendos e sumários truncados
+  max_word_count: 7500
+  target_sample_size_gpu: 500              # Coorte congelada (486 pacientes únicos)
+  stratification_keys:
+    - "preliminary_stratum"                # Estratos preliminares E1..E4 com reponderação IPW
+  synthetic_perturbation:
+    enabled: true
+    perturbation_rates: [0.05, 0.15, 0.30]
+    paired_design: true
+    dose_response_analysis: true
+    multiple_testing_correction: "holm_bonferroni"
+    separate_component_reporting: ["layer12_only", "llm_isolated", "hybrid_pipeline"]
+    rouge_l_reference: "candidate=degraded_note vs. reference=original_intact_note"
+    deterministic_sanity_modalities:
+      - "strip_posology"                   # Modalidade A [Sanidade]: omissão posológica / trailing zeros / naked decimals
+      - "omit_sections"                    # Modalidade B [Sanidade]: supressão de BHC / DDx / Instruções
+      - "inject_bad_abbreviations"         # Modalidade C [Sanidade]: injeção de siglas 'Do Not Use' ISMP (QD, QOD, U, MSO4)
+    primary_semantic_inference_modalities:
+      - "inject_semantic_contradiction"    # Modalidade D: psicofármaco suspenso por SJS/agranulocitose/toxicidade mantido na alta
+      - "paraphrased_contradiction"        # Modalidade D Não-Trivial #1: paráfrase de cessação sem gatilhos regex da Camada 2
+      - "dose_contradiction"               # Modalidade D Não-Trivial #2: teto posológico seguro no BHC vs. dose tóxica na alta
+      - "ambiguous_nonstandard_abbr"       # Modalidade D Não-Trivial #3: siglas psicotrópicas ambíguas fora da lista ISMP (CPZ/BT/TIW)
+    noise_types:
+      - "strip_posology"
+      - "omit_sections"
+      - "inject_bad_abbreviations"
+      - "inject_semantic_contradiction"
+      - "paraphrased_contradiction"
+      - "dose_contradiction"
+      - "ambiguous_nonstandard_abbr"
+
+# ------------------------------------------------------------------------------
+# 4. CAMADA 1: PARSER ESTRUTURAL BASEADO EM ÂNCORAS MIMIC-IV
+# ------------------------------------------------------------------------------
+layer_1_tolerant_parser:
+  segmentation_strategy: "top_level_mimic_anchors" # Evita truncamento por subtítulos internos do BHC
+  multiline_medication_consolidation: true         # Agrupa linhas '1. Drug... / Sig: / Disp:' em 1 item
+  strict_fixed_sections_required: false
+  section_classification_statuses:
+    - "DOCUMENTED"                         # Seção presente com conteúdo textual válido
+    - "ABSENT"                             # Cabeçalho ausente ou sem conteúdo
+    - "ANONYMIZED_PLACEHOLDER"             # Seção preenchida apenas com tokens de desidentificação '___'
+    - "NOT_APPLICABLE"                     # Negativa documentada em seção opcional (ex: Major Procedure: None)
+  canonical_targets:
+    - "service"
+    - "allergies"
+    - "chief_complaint"
+    - "major_surgical_procedure"
+    - "history_present_illness"
+    - "past_medical_history"
+    - "past_psychiatric_history"
+    - "mental_status_exam"
+    - "brief_hospital_course"
+    - "medications_admission"
+    - "discharge_diagnosis"
+    - "discharge_medications"
+    - "discharge_condition"
+    - "discharge_disposition"
+    - "discharge_instructions"
+    - "followup_instructions"
+
+# ------------------------------------------------------------------------------
+# 5. CAMADA 2: MÉTRICAS DETERMINÍSTICAS CALIBRADAS (100% PSIQUIATRIA)
+# ------------------------------------------------------------------------------
+layer_2_deterministic_metrics:
+  domain: "PSYCHIATRY"
+  clean_anonymization_tokens: true
+  readability_targets:
+    - "discharge_instructions"
+    - "brief_hospital_course"
+  prohibited_abbreviations_source: "ISMP_Joint_Commission_Do_Not_Use"
+  contextual_abbreviation_audit: true
+  psychiatric_safety_signals:
+    red_flags: ["suicidal_ideation", "self_harm", "homicidal_ideation", "988_crisis_line", "psychosis_mania_relapse", "sjs_lithium_clozapine_toxicity"]
+    functional_guidance: ["avoid_driving_sedation", "alcohol_substance_abstinence", "lethal_means_firearms_restriction", "medication_adherence", "php_iop_support"]
+  posology_integrity:
+    multiline_consolidation: true
+    required_elements:
+      - "drug_name"
+      - "dose"
+      - "unit"
+      - "route"
+      - "frequency"
+    strict_numeric_zeros_check: true
+  deterministic_fact_sheet_scaffolding: true
+
+# ------------------------------------------------------------------------------
+# 6. CAMADA 3: LLM-AS-A-JUDGE COM SCAFFOLDING E 5 MODELOS (2K DUAL-PASS + 8K FULL)
+# ------------------------------------------------------------------------------
+layer_3_llm_judge:
+  prompt_version: "v3.0_pdqi9_psych_scaffold"
+  prompt_language: "en"                    # Mesma língua do MIMIC-IV para máxima ancoragem literal
+  temperature: 0.0
+  top_p: 1.0
+  max_new_tokens: 1200
+  max_new_tokens_dual_pass: 450            # Evita estouro na janela de 2.048 tokens (2x450 = 900 total)
+  invalid_json_policy:
+    - "native_valid"
+    - "repaired"
+    - "unrecoverable_explicit_error"
+  rubric_inspiration:
+    - "PDQI-9 (Physician Documentation Quality Instrument)"
+    - "CareTransition-Audit Framework"
+  require_literal_evidence: true
+  require_json_schema: true
+  inject_layer2_fact_sheet: true
+  grounding_verification:
+    primary_threshold: 0.85
+    sensitivity_thresholds: [0.80, 0.85, 0.90]
+    polarity_negation_check: true
+    manual_audit_sample_size: 100          # Auditoria manual planejada de 100 trechos em ambiente CITI
+  model_family_diversity:
+    num_checkpoints: 5
+    num_base_families: 3
+    base_families: ["Qwen", "Mistral", "Llama"]
+    limitation_note: "Diversidade restrita a 3 famílias arquiteturais base (Qwen, Mistral e Llama)."
+
+  # Matriz de 5 Modelos de Pesos Abertos (3 Gerais 8k + 1 Biomédico 2k Dual-Pass + 1 Biomédico 8k)
+  models:
+    qwen25_7b:
+      id: "Qwen/Qwen2.5-7B-Instruct"
+      revision: "a09a35458c702b33eeacc393d103063234e8bc28"
+      license: "Apache 2.0"
+      base_family: "Qwen"
+      context_window: 128000
+      operational_num_ctx: 8192
+      max_prompt_tokens: 6000
+      bpe_tokens_per_word: 1.92
+      max_new_tokens: 1200
+      supports_system_role: true
+      has_chat_template: true
+      gated_repo: false
+      recommended_input_mode: "full_8k"
+      ollama_tag: "qwen2.5:7b"
+      description: "Modelo de pesos abertos geral com alto raciocínio lógico e conformidade estrita a JSON (janela 8k)."
+
+    mistral_7b:
+      id: "mistralai/Mistral-7B-Instruct-v0.3"
+      revision: "c170c708c41dac9275d15a8fff4eca08d52bab71"
+      license: "Apache 2.0"
+      base_family: "Mistral"
+      context_window: 32768
+      operational_num_ctx: 8192
+      max_prompt_tokens: 5600
+      bpe_tokens_per_word: 2.15
+      max_new_tokens: 1200
+      supports_system_role: true
+      has_chat_template: true
+      gated_repo: false
+      recommended_input_mode: "full_8k"
+      ollama_tag: "mistral:7b-instruct-v0.3"
+      description: "Alta velocidade e síntese clínica sob licença permissiva (janela 8k calibrada para SentencePiece)."
+
+    biomistral_7b:
+      id: "BioMistral/BioMistral-7B"
+      revision: "9a11e1ffa817c211cbb52ee1fb312dc6b61b40a5"
+      license: "Apache 2.0"
+      base_family: "Mistral"
+      context_window: 2048                 # Limite físico estrito de 2.048 tokens
+      operational_num_ctx: 2048
+      max_prompt_tokens: 860               # Teto recalibrado do Passo 1 (Dual-Pass Split)
+      pass1_max_prompt_tokens: 860
+      pass2_max_prompt_tokens: 760
+      bpe_tokens_per_word: 2.40
+      pass1_bpe_ratio: 2.40
+      pass2_bpe_ratio: 2.75
+      max_new_tokens: 450
+      use_compact_fact_sheet: true
+      supports_system_role: false
+      has_chat_template: true
+      gated_repo: false
+      recommended_input_mode: "dual_pass_split"
+      ollama_tag: "biomistral:7b"
+      description: "Modelo biomédico (PubMed Central); avaliado em Dois Grupamentos de Tokens (Dual-Pass Split) calibrado pelo tokenizador real."
+
+    openbiollm_8b:
+      id: "aaditya/Llama3-OpenBioLLM-8B"
+      revision: "70d6bb521cab6ca755b675ade38831eedf89d31c"
+      license: "Llama 3 Community License"
+      base_family: "Llama"
+      context_window: 8192
+      operational_num_ctx: 8192
+      max_prompt_tokens: 6000
+      bpe_tokens_per_word: 1.92
+      max_new_tokens: 1200
+      supports_system_role: true
+      has_chat_template: false
+      gated_repo: false
+      recommended_input_mode: "full_8k"
+      ollama_tag: "taozhiyuai/openbiollm-llama-3:8b_q4_k_m"
+      description: "Modelo biomédico especializado (LLaMA-3 8B) com janela completa de 8.192 tokens."
+
+    llama3_8b:
+      id: "meta-llama/Meta-Llama-3.1-8B-Instruct"
+      revision: "0e9e39f249a16976918f6564b8830bc894c89659"
+      license: "Llama 3.1 Community License"
+      base_family: "Llama"
+      context_window: 128000
+      operational_num_ctx: 8192
+      max_prompt_tokens: 6000
+      bpe_tokens_per_word: 1.92
+      max_new_tokens: 1200
+      supports_system_role: true
+      has_chat_template: true
+      gated_repo: true
+      recommended_input_mode: "full_8k"
+      ollama_tag: "llama3.1:8b"
+      description: "Modelo instruct de pesos abertos com janela operacional de 8k (repositório gated)."
+
+  quantization_4bit:
+    enabled: true
+    type: "nf4"
+    bnb_4bit_use_double_quant: true
+    bnb_4bit_compute_dtype: "float16"
+
+# ------------------------------------------------------------------------------
+# 7. ETAPA DE VALIDAÇÃO: REFERÊNCIA CLÍNICA ESPECIALIZADA + CAMADAS 1-2 + SAP
+# ------------------------------------------------------------------------------
+validation_protocol:
+  reference_label: "referência clínica especializada"
+  gold_standard_sample_size: 50            # Chave legada; n=50 exploratório (50 pacientes únicos, E1..E4)
+  exploratory_sample_note: "Amostra exploratória de n=50; concordância inter-médicos define o teto de referência humano."
+  evaluators_pending_confirmation: true    # Alinhar especialidade, experiência, independência (FUTURE-AI), CEP e CITI individual
+  evaluators:
+    - "Physician_1 (Especialidade e tempo de experiência a confirmar)"
+    - "Physician_2 (Especialidade e tempo de experiência a confirmar)"
+  blinding_and_calibration:
+    calibration_pilot_required: true
+    behavioral_anchors_manual_1to5: true
+    na_handling: "exclude_without_imputation"
+    hide_stratum_e1_e4: true
+    hide_layer1_to_3_outputs: true
+    randomize_note_order_independently: true
+  adjudication_rule:
+    adjacent_diff_max_1: "arithmetic_mean"
+    divergence_gt_1_action: "blind_consensus_meeting_or_third_physician_adjudicator"
+    preserve_pre_adjudication_ceiling: true
+  ethics_cep_and_citi_checks:
+    cep_approval_or_waiver_verified: "pending_author_confirmation"
+    individual_citi_and_dua_per_rater: "required_verified_before_release"
+  deterministic_layers_manual_validation:
+    sample_size_notes: 50
+    expandable_to_notes: 100
+    layer_1_sections_priority: ["brief_hospital_course", "mental_status_exam", "past_psychiatric_history", "discharge_diagnosis", "discharge_medications"]
+    layer_1_error_taxonomy: ["missing_formal_heading", "parser_failure", "true_clinical_omission"]
+    layer_2_detectors: ["ismp_abbreviations", "psychiatric_red_flags"]
+  inter_rater_metrics:
+    primary_metric: "Quadratic_Weighted_Kappa"
+    secondary_metrics:
+      - "ICC_Two_Way_Mixed"
+      - "Krippendorff_Alpha_Ordinal"
+      - "Spearman_Rank_Correlation"
+      - "Mean_Absolute_Error_MAE"
+      - "Exact_And_Adjacent_Agreement"
+  architecture_ablation_4way:
+    sample_size: 50
+    configurations:
+      - "layer12_only"
+      - "llm_zero_shot_pdqi9"
+      - "llm_checklist_no_factsheet"
+      - "hybrid_full"
+  input_ablation_cross_8k:
+    wide_8k_models: ["qwen25_7b", "llama3_8b"]
+    representations: ["segmented_payload", "dual_pass_split", "full_8k"]
+    biomistral_2k_reference: "biomistral_7b"
+  length_bias_protocol:
+    deprecated_naive_bivariate_criterion: true
+    controlled_paired_neutral_padding:
+      enabled: true
+      added_neutral_words_target: 300
+      equivalence_margin_pts: 3.0
+    partial_correlation_controlling_for_physician_consensus:
+      enabled: true
+      sample_size: 50
+      method: "partial_spearman_and_pearson"
+  bias_and_ablation_tests:
+    - "paired_neutral_padding_length_bias"
+    - "partial_length_correlation_n50"
+    - "architecture_ablation_4way"
+    - "cross_model_input_representation_ablation_3way"
+    - "synthetic_perturbation_dose_response_holm_bonferroni"
+
+# ------------------------------------------------------------------------------
+# 8. CAMADA 4: SCORE EXPERIMENTAL CQ-DS, SENSIBILIDADE E EXPORTAÇÃO SBC
+# ------------------------------------------------------------------------------
+layer_4_scoring_and_sbc_export:
+  composite_score_name: "CQ-DS (Clinical Quality Discharge Summary) — Índice Composto Experimental Proposto"
+  score_range: [0.0, 100.0]
+
+  default_weights:
+    w_structural: 0.20
+    w_causality_consistency: 0.25
+    w_medication_posology_ismp: 0.25
+    w_functional_transition: 0.15
+    w_organization_clarity: 0.15
+
+  committee_aggregation:
+    score_reducer: "median"
+    safety_lock_quorum_min_models: 2
+    deterministic_override_enabled: true
+
+  weight_sensitivity_analysis:
+    enabled: true
+    delta_variation: 0.05
+    a_priori_fixed_weights: true
+    allow_loocv_on_validation_set: false
+    schemes:
+      - "baseline"
+      - "uniform"
+      - "delta_plus_minus_0.05"
+      - "safety_coherence"
+      - "no_bonus_penalty"
+      - "judge_only"
+
+  quality_levels:
+    level_1:
+      code: "Nível I"
+      label: "Qualidade Documental Alta"
+      min_score: 85.0
+      color: "#10b981"
+    level_2:
+      code: "Nível II"
+      label: "Qualidade Documental Adequada"
+      min_score: 70.0
+      color: "#3b82f6"
+    level_3:
+      code: "Nível III"
+      label: "Qualidade Documental Intermediária (Requer Revisão)"
+      min_score: 50.0
+      color: "#f59e0b"
+    level_4:
+      code: "Nível IV"
+      label: "Qualidade Documental Insuficiente"
+      min_score: 0.0
+      color: "#ef4444"
+
+  descriptive_statistics_to_compute:
+    - "mean"
+    - "std"
+    - "median"
+    - "q1"
+    - "q3"
+    - "p90"
+    - "ci_95_stratified_cluster_bootstrap_bca_5000"
+
+  sbc_latex_output:
+    output_dir: "pipeline_output"
+    template_table_filename: "tabelas_artigo_sbc.tex"
+
+# ------------------------------------------------------------------------------
+# 8B. PLANO DE ANÁLISE ESTATÍSTICA (SAP PRÉ-ESPECIFICADO)
+# ------------------------------------------------------------------------------
+statistical_analysis_plan:
+  primary_analysis_unit: "note_id"
+  clustering_variable: "subject_id"
+  primary_agreement_metric: "Quadratic_Weighted_Kappa"
+  secondary_agreement_metrics:
+    - "ICC_2_1_TwoWay_Random"
+    - "Krippendorff_Alpha_Ordinal"
+    - "Spearman_Rho"
+    - "MAE"
+    - "Exact_Agreement_Pct"
+    - "Adjacent_Agreement_1pt_Pct"
+  four_way_comparisons:
+    - "a_physician_1_vs_physician_2"
+    - "b_each_llm_vs_each_physician"
+    - "c_each_llm_vs_consensus"
+    - "d_deterministic_layers_1_2_vs_consensus"
+  bootstrap:
+    method: "bca"
+    replicates: 5000
+    ci_level: 0.95
+    stratified_by: "preliminary_stratum"
+    clustered_by: "subject_id"
+    ipw_and_unweighted_sensitivity: true
+  multiplicity_correction: "holm_bonferroni"
+  report_effect_sizes_and_p_values: true
+  json_failure_rule:
+    error_tag: "INFERENCE_ERROR"
+    no_optimistic_imputation: true
+    complete_case_primary: true
+    penalized_sensitivity: true
+    committee_exclusion_failure_threshold_pct: 5.0
+
+# ------------------------------------------------------------------------------
+# 9. ENGENHARIA DE EXECUÇÃO EM GPU E REPETIBILIDADE
+# ------------------------------------------------------------------------------
+gpu_execution_engineering:
+  runner_script: "run_gpu_experiments.py"
+  incremental_checkpoint_format: "jsonl_by_note_id"
+  auto_resume_on_disconnect: true
+  pilot_timing_sample_size: 20
+  test_retest_determinism:
+    enabled: true
+    sample_size: 20
+    runs: 2
+    temperature: 0.0
+  phased_execution_order:
+    - "pilot_20"
+    - "ablation_50"
+    - "degradation_100"
+    - "retest_20"
+    - "full_500"

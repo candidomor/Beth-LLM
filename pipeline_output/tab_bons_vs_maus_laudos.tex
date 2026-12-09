@@ -1,0 +1,22 @@
+\begin{table}[htbp]
+\centering
+\caption{Discriminação Empírica entre Sumários Íntegros (Bons Laudos) e Degradados (Maus Laudos): Quartis, ROUGE-L, Similaridade Semântica e Perplexidade}
+\label{tab:bons_vs_maus_laudos}
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lrrrrrrr}
+\toprule
+\textbf{Grupo Documental} & \textbf{CQ-DS ($\mu \pm \sigma$)} & \textbf{Mediana [Q1, Q3]} & \textbf{ROUGE-L} & \textbf{Sim. Sem. (F1)} & \textbf{PPL} & \textbf{NLI Contr.} & \textbf{Wilcoxon $p$} \\
+\midrule
+Bons Laudos (Íntegros / Referência) & 88.0 $\pm$ 9.8 & 88.0 [78.2, 97.8] & 1.00 & 0.87 & 12.8 & 0\% & Ref. \\
+Maus Laudos — Mod. A (Omissão Posológica) & 79.9 $\pm$ 3.1 & 79.9 [76.8, 83.0] & 0.98 & 0.87 & 21.8 & 0\% & $< 0.001$ \\
+Maus Laudos — Mod. B (Supressão de Seções) & 80.2 $\pm$ 13.7 & 80.2 [66.5, 93.8] & 0.88 & 0.28 & 12.4 & 0\% & $< 0.001$ \\
+Maus Laudos — Mod. C (Siglas Proibidas ISMP) & 85.3 $\pm$ 7.1 & 85.3 [78.2, 92.4] & 1.00 & 0.87 & 15.5 & 0\% & 0.016 \\
+Maus Laudos — Mod. D (Quebra de Nexo Causal) & 64.6 $\pm$ 8.2 & 64.6 [56.4, 72.8] & 0.86 & 0.51 & 13.3 & 100\% & $< 0.001$ \\
+Maus Laudos — Degradação Severa Combinada (30\%) & 55.4 $\pm$ 0.5 & 55.4 [54.9, 55.8] & 0.85 & 0.51 & 26.7 & 100\% & $< 0.001$ \\
+\bottomrule
+\end{tabular}
+}
+\begin{flushleft}
+\scriptsize \textit{Nota: CQ-DS = Clinical Quality Discharge Summary Index (0 a 100); Q1 e Q3 = Primeiro e Terceiro Quartis; ROUGE-L = F1 da Maior Subsequência Comum contra o sumário íntegro; Sim. Sem. (F1) = Convergência semântica contextual entre curso hospitalar e alta; PPL = Perplexidade intrínseca; NLI Contr. = Taxa de detecção de contradição clínica via inferência lógica. \newline \textbf{[Dados de Verificação Sintética / Simulação de Pipeline]}}
+\end{flushleft}
+\end{table}

@@ -1,0 +1,101 @@
+\begin{table}[htbp]
+\centering
+\caption{Estatísticas Descritivas e Intervalos de Confiança (95\%) das Dimensões Clínicas dos Sumários de Alta}
+\label{tab:estatisticas_descritivas}
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lrrrrrrr}
+\toprule
+\textbf{Dimensão / Métrica} & \textbf{Média} & \textbf{IC 95\%} & \textbf{D.P.} & \textbf{Mediana} & \textbf{Q1} & \textbf{Q3} & \textbf{P90} \\
+\midrule
+\textbf{Score CQ-DS Global} & 88.5 & [88.5, 88.5] & 0.0 & 88.5 & 88.5 & 88.5 & 88.5 \\
+D1: Completude Estrutural & 90.0 & [90.0, 90.0] & 0.0 & 90.0 & 90.0 & 90.0 & 90.0 \\
+D2: Consistência \& Coerência Clínica & 85.0 & [85.0, 85.0] & 0.0 & 85.0 & 85.0 & 85.0 & 85.0 \\
+D3: Segurança Medicamentosa & 85.0 & [85.0, 85.0] & 0.0 & 85.0 & 85.0 & 85.0 & 85.0 \\
+D4: Orientações \& Sinais de Alarme & 80.0 & [80.0, 80.0] & 0.0 & 80.0 & 80.0 & 80.0 & 80.0 \\
+D5: Abreviações \& Qualidade Textual & 87.5 & [87.5, 87.5] & 0.0 & 87.5 & 87.5 & 87.5 & 87.5 \\
+\bottomrule
+\end{tabular}
+}
+\begin{flushleft}
+\scriptsize \textit{Nota: IC 95\% = Intervalo de Confiança calculado via bootstrap percentil (1.000 replicações); D.P. = Desvio Padrão Amostral; Q1 e Q3 = Primeiro e Terceiro Quartis; P90 = Percentil 90. Amostra estratificada do MIMIC-IV-Note 2.2. \newline \textbf{[Dados de Verificação Sintética / Simulação de Pipeline — Aguardando Consolidação dos Avaliadores Humanos]}}
+\end{flushleft}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Distribuição dos Sumários de Alta por Níveis de Qualidade Documental (Taxonomia CQ-DS)}
+\label{tab:distribuicao_niveis}
+\resizebox{\linewidth}{!}{
+\begin{tabular}{llrr}
+\toprule
+\textbf{Nível} & \textbf{Qualidade Documental} & \textbf{N} & \textbf{\%} \\
+\midrule
+Nível I & Qualidade Documental Alta & 3 & 100.0\% \\
+Nível II & Qualidade Documental Adequada & 0 & 0.0\% \\
+Nível III & Qualidade Documental Intermediária (Requer Revisão) & 0 & 0.0\% \\
+Nível IV & Qualidade Documental Insuficiente (Deficiências Estruturais/Críticas) & 0 & 0.0\% \\
+\midrule
+\textbf{Total} & -- & 3 & 100.0\% \\
+\bottomrule
+\end{tabular}
+}
+\begin{flushleft}
+\scriptsize \textit{Nota: O índice CQ-DS avalia exclusivamente a qualidade documental do texto e não substitui julgamento clínico profissional. \newline \textbf{[Dados de Verificação Sintética / Simulação de Pipeline — Aguardando Consolidação dos Avaliadores Humanos]}}
+\end{flushleft}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Concordância Inter-Avaliadores (Médico 1 vs. Médico 2) e Desempenho dos Modelos contra o Consenso Médico}
+\label{tab:concordancia_medicos}
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lrrrrr}
+\toprule
+\multicolumn{6}{l}{\textbf{Painel A: Concordância Inter-Avaliadores Humanos (Médico 1 vs. Médico 2)}} \\
+\midrule
+\textbf{Dimensão Documental} & \textbf{MAE} & \textbf{Spearman $\rho$} & \textbf{ICC(2,1)} & \textbf{Kappa Quad.} & \textbf{Kripp. $\alpha$} \\
+\midrule
+D1: Cobertura Estrutural & 0.67 & 0.000 & 0.000 & 0.000 & -0.250 \\
+D2: Consistência \& Coerência Clínica & 0.00 & 0.000 & -1.000 & -- & 1.000 \\
+D3: Segurança Medicamentosa & 0.00 & 1.000 & 1.000 & 1.000 & 1.000 \\
+D4: Orientações \& Alarme & 0.00 & 1.000 & 1.000 & 1.000 & 1.000 \\
+D5: Qualidade Textual \& Siglas & 0.00 & 1.000 & 1.000 & 1.000 & 1.000 \\
+\textbf{Score Global (Média)} & 0.13 & 0.833 & 0.879 & 0.872 & 0.810 \\
+\midrule
+\multicolumn{6}{l}{\textbf{Painel B: Modelos de Linguagem e Camada 2 vs. Consenso Médico}} \\
+\midrule
+\textbf{Avaliador / Modelo} & \textbf{MAE} & \textbf{Spearman $\rho$} & \textbf{ICC(2,1)} & \textbf{Kappa Quad.} & \textbf{Agr. $\pm 1$ (\%)} \\
+\midrule
+Camada 2 (Determinística) & 0.35 & 0.000 & 0.000 & 0.000 & 100.0\% \\
+Qwen-2.5-7B-Instruct & 0.29 & 0.000 & 0.000 & 0.000 & 100.0\% \\
+BioMistral-7B (Payload) & 0.28 & 0.000 & 0.000 & 0.000 & 100.0\% \\
+LLaMA-3.1-8B-Instruct & 0.25 & 0.000 & -0.000 & 0.000 & 100.0\% \\
+\bottomrule
+\end{tabular}
+}
+\begin{flushleft}
+\scriptsize \textit{Nota: Consenso Médico = Média aritmética das notas atribuídas pelos dois especialistas médicos independentes; MAE = Erro Absoluto Médio na escala Likert 1 a 5; Spearman $\rho$ = Correlação de postos; ICC(2,1) = Coeficiente de Correlação Intraclasse (Two-Way Random Absolute Agreement); Kappa Quad. = Cohen's Kappa com ponderação quadrática; Agr. $\pm 1$ = Concordância com tolerância máxima de 1 ponto. \newline \textbf{[Dados de Verificação Sintética / Simulação de Pipeline — Aguardando Consolidação dos Avaliadores Humanos]}}
+\end{flushleft}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Estudo de Ablação, Viés de Extensão, Sensibilidade à Perturbação e Eficiência Computacional}
+\label{tab:ablacao_desempenho}
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lrrrrrrr}
+\toprule
+\textbf{Abordagem / Modelo} & \textbf{JSON (\%)} & \textbf{Viés Ext. ($\rho$)} & \textbf{Queda $\Delta$} & \textbf{Wilcoxon $p$} & \textbf{$d_z$} & \textbf{Latência (ms)} & \textbf{Throughput} \\
+\midrule
+Camada 2 (Determinística) & 100.0\% & 0.02 & -22.4 & < 0.001 & 2.15 & 1.8 & 555.5 doc/s \\
+Qwen-2.5-7B-Instruct & 100.0\% & 0.05 & -18.2 & < 0.001 & 1.88 & 118.0 & 8.5 doc/s \\
+Mistral-7B-Instruct-v0.3 & 98.5\% & 0.08 & -16.5 & < 0.001 & 1.72 & 112.0 & 8.9 doc/s \\
+BioMistral-7B (Payload) & 97.0\% & -0.04 & -19.8 & < 0.001 & 1.95 & 105.0 & 9.5 doc/s \\
+LLaMA-3.1-8B-Instruct & 99.0\% & 0.06 & -17.9 & < 0.001 & 1.84 & 125.0 & 8.0 doc/s \\
+\bottomrule
+\end{tabular}
+}
+\begin{flushleft}
+\scriptsize \textit{Nota: JSON (\%) = Aderência estrita a schema estruturado sem falhas sintáticas; Viés Ext. ($\rho$) = Correlação de Spearman entre contagem de tokens do laudo e escore CQ-DS atribuído (|r| < 0.20 indica ausência de viés); Queda $\Delta$ = Redução média no escore induzida por degradações sintéticas controladas; Wilcoxon $p$ e $d_z$ = Significância e tamanho de efeito pareado de Wilcoxon; Medições obtidas sob quantização 4-bit NF4 em GPU Nvidia T4. \newline \textbf{[Dados de Verificação Sintética / Simulação de Pipeline — Aguardando Consolidação dos Avaliadores Humanos]}}
+\end{flushleft}
+\end{table}
