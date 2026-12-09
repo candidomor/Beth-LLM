@@ -425,8 +425,8 @@ GUIA DE ESTUDO, CONCEITOS E ARGUMENTAÇÃO — SLIDE 12 (H1–H3 & LIMITAÇÕES)
   5. Escopo experimental (prompt único, BF16 n = 20, max_new_tokens=450, sem CFG): delimita exatamente o que foi testado e cria a ponte direta para o Slide 12.
 
 3. COMO MODULAR SUA FALA
-• Percorra a tabela em 3 frases firmes: "H1 parcialmente confirmada, H2 parcialmente confirmada, H3 refutada com diagnóstico preciso nos logs."
-• Em seguida, passe pelas 5 limitações com tom calmo e objetivo: "Toda evidência científica tem fronteiras claras; aqui declaramos cinco limitações que condicionam o alcance dos achados e orientam nossos próximos passos."
+• Sugestão de fala natural para a tabela (~40 s): "Voltando às três hipóteses do início: as regras determinísticas fizeram bem o que se esperava delas — pegaram as falhas explícitas e ficaram mais próximas dos psiquiatras —, mas não leem o que está implícito na narrativa. A Ficha de Fatos fez os modelos citarem o texto com muito mais fidelidade, mas isso não bastou para aproximá-los do julgamento clínico. E a divisão em duas passagens simplesmente não coube em 2 mil tokens — essa hipótese caiu."
+• Transição para as limitações (~30 s): "Essas conclusões têm fronteiras claras. Do lado dos dados: um único hospital americano, dois avaliadores sem desempate e um instrumento ainda não validado. Do lado do desenho: erros sintéticos, um único prompt e um piloto BF16 pequeno. São exatamente esses pontos que orientam os próximos passos."
 
 4. PERGUNTAS PROVÁVEIS DA BANCA & RESPOSTAS
 • P1: "Se H1 e H2 foram só parcialmente confirmadas e H3 foi refutada, qual foi a contribuição real do trabalho?"

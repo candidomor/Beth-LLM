@@ -1409,28 +1409,28 @@ def build_presentation(charts: dict[str, Path], header_bytes: bytes, watermark_b
     s11 = prs.slides.add_slide(blank)
     _add_mackenzie_chrome(
         s11, header_bytes, watermark_bytes,
-        "6. Síntese Científica e Autocrítica",
-        "Veredicto Final das Hipóteses (H1–H3) e Cinco Limitações Críticas",
+        "6. Síntese dos Achados",
+        "O Que os Dados Responderam — e o Que Ainda Limita Nossas Conclusões",
         12,
     )
 
     # Tabela-veredicto das hipóteses na metade superior
     h_rows = [
-        ["Hipótese", "Veredicto Final", "Evidência Empírica Consolidada"],
+        ["Hipótese", "Veredicto", "O Que os Dados Mostraram"],
         [
-            "H1 · Camadas Determinísticas",
-            "PARCIALMENTE\nCONFIRMADA",
-            "Alta detecção em Mod. A–C (p < 0,0001; d_z = −0,89 a −2,11), isentas de viés de extensão (p = 0,370), líderes em MAE (0,44), QWK_piso (0,268) e P1 n = 50 (QWK 0,291; ρ = 0,381); porém QWK primário contínuo nulo (efeito escala) e perdas em MSE/PPH, negação e bypasses D1–D3.",
+            "H1 · Regras determinísticas",
+            "CONFIRMADA\nEM PARTE",
+            "As regras detectaram com clareza as falhas explícitas de posologia, seções e siglas (A–C), não penalizaram sumários longos e foram o sistema mais próximo dos psiquiatras (MAE 0,44; ρ = 0,381 em n = 50). Mas não enxergam o que fica implícito na narrativa: MSE e PPH sem cabeçalho, negações e paráfrases.",
         ],
         [
-            "H2 · Scaffolding (Ficha + Citação)",
-            "PARCIALMENTE\nCONFIRMADA",
-            "Elevou ancoragem literal (até +27,9 p.p. no LLaMA) e potencializou Mod. D explícita (−15,98 vs. −7,16); contudo, não gerou QWK clínico significativo em ICL, nem impediu viés negativo de extensão em Mistral, OpenBioLLM e Subcomitê.",
+            "H2 · Ficha de Fatos + citações",
+            "CONFIRMADA\nEM PARTE",
+            "A Ficha fez os modelos citarem o texto com muito mais fidelidade (LLaMA: 19% → 47%) e dobrou a sensibilidade a contradições explícitas (−16 vs. −7 pts). Ainda assim, não aproximou os LLMs do julgamento dos psiquiatras nem eliminou o viés contra sumários longos.",
         ],
         [
-            "H3 · Dual-Pass Split (2.048 tok)",
+            "H3 · Dual-Pass em 2k tokens",
             "REFUTADA",
-            "Colapsou sob janela 2k e max_new_tokens=450 (4,0% JSON no Qwen; 0,0% no LLaMA e BioMistral) por truncamento na saída e falha sintática nativa (mantida em BF16), sendo superado pelo segmented_payload (96% JSON no Qwen).",
+            "Dividir a nota em duas passagens não coube em 2.048 tokens: a resposta era cortada antes de terminar (Qwen e LLaMA) ou saía malformada desde o início (BioMistral). O recorte simples em passo único funcionou melhor — mas lendo só metade do sumário.",
         ],
     ]
     t_h = s11.shapes.add_table(len(h_rows), 3, Inches(0.52), Inches(2.20), Inches(12.29), Inches(2.58)).table
@@ -1457,23 +1457,23 @@ def build_presentation(charts: dict[str, Path], header_bytes: bytes, watermark_b
     # 5 Limitações críticas na metade inferior (em 2 blocos limpos)
     _add_textbox(
         s11, 0.52, 4.90, 12.29, 0.28,
-        "CINCO LIMITAÇÕES CRÍTICAS QUE CONDICIONAM A INTERPRETAÇÃO DOS ACHADOS",
+        "O QUE AINDA LIMITA ESTAS CONCLUSÕES",
         font_size=10.5, bold=True, color=C_MACK,
     )
     _add_card(
-        s11, 0.52, 5.20, 6.02, 1.84, "Dados, Validação Clínica e Construto",
+        s11, 0.52, 5.20, 6.02, 1.84, "Dados e Referência Clínica",
         [
-            ("1. Corpus local:", "falha DEFLATE truncou 5,90% (19.579 registros finais); generalização restrita ao inglês/EUA."),
-            ("2. Avaliação clínica (n = 37):", "2 psiquiatras coautores sem 3º adjudicador externo; 62,2% com div. > 1 pt (17/37 em D4) e teto ≈ 4,0."),
-            ("3. Construto & Parser:", "sumário isolado; rubrica D1–D5 e S_doc ad hoc sem validação psicométrica; Parser v2 exige adaptação ao SUS."),
+            ("1. Corpus:", "perdemos 5,9% do arquivo por corrupção na descompressão, e todo o material vem de um único hospital americano, em inglês."),
+            ("2. Avaliação humana:", "dois psiquiatras coautores, sem um terceiro para desempatar — e eles divergiram em mais de um ponto em 62% das notas, sobretudo em D4."),
+            ("3. Instrumento:", "a rubrica D1–D5 e o S_doc foram construídos para este estudo e ainda não passaram por validação psicométrica."),
         ],
         accent_color=C_CRIMSON, bg_color=C_WHITE, title_size=10.5, body_size=9.2, space_after=2.5,
     )
     _add_card(
-        s11, 6.79, 5.20, 6.02, 1.84, "Perturbações Sintéticas e Escopo Experimental",
+        s11, 6.79, 5.20, 6.02, 1.84, "Desenho Experimental",
         [
-            ("4. Cenários A–D e artefato BHC:", "perturbações são sintéticas; inserção de cabeçalho BHC pelo injetor gerou ganho espúrio nos bypasses D1–D3."),
-            ("5. Escopo da inferência:", "5 modelos sob prompt único (T = 0,0), piloto BF16 restrito a n = 20, dual-pass limitado a 450 tokens de saída e ausência de decodificação restrita por gramática (CFG)."),
+            ("4. Perturbações:", "os erros foram inseridos artificialmente, e o próprio injetor criou um artefato (cabeçalho BHC) que mascarou os bypasses."),
+            ("5. Escopo:", "um único prompt, cinco modelos, piloto BF16 com apenas 20 notas e saída de 450 tokens no Dual-Pass, sem decodificação guiada por gramática."),
         ],
         accent_color=C_SLATE, bg_color=C_WHITE, title_size=10.5, body_size=9.2, space_after=3,
     )
